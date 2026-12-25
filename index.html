@@ -17,6 +17,8 @@
 
 </head>
 <body>
+<!-- 새 앱의 카카오·네이버 로그인 연결. auth.js 보다 먼저 실행되어야 한다 (js/app-login.js 설명 참고). -->
+<script src="js/app-login.js?v=20261225a"></script>
 <div class="app">
 <header class="app-header">
 <div class="app-header-top">
@@ -628,7 +630,7 @@
 <!-- 아래 js/*.js 의 ?v=... 은 캐시 무효화용 버전 문자열입니다. GitHub Pages/브라우저가
      이 파일들을 한동안 캐시하기 때문에, js 파일을 수정해서 push할 때마다 이 버전 값을
      바꿔줘야 사용자 브라우저가 새 코드를 즉시 받아갑니다 (예: 현재값 뒤에 a->b->c 처럼 알파벳만 하나씩 올려주면 됩니다). -->
-<script src="js/i18n.js?v=20260927c" defer></script>
+<script src="js/i18n.js?v=20261225a" defer></script>
 <script src="js/state.js?v=20260926a" defer></script>
 <script src="js/render-setup.js?v=20260823f" defer></script>
 <script src="js/render-play.js?v=20260823f" defer></script>
@@ -650,7 +652,7 @@
      js/subscription.js가 이 전역(window.PortOne)을 호출한다. -->
 <script src="https://cdn.portone.io/v2/browser-sdk.js" defer></script>
 <script type="module" src="js/auth.js?v=20260926e"></script>
-<script src="js/subscription.js?v=20260922d" defer></script>
+<script src="js/subscription.js?v=20261225a" defer></script>
 <script src="js/ocr.js?v=20260823f" defer></script>
 <script src="js/cloud-save.js?v=20260926a" defer></script>
 <script src="js/cloud-load.js?v=20260926d" defer></script>

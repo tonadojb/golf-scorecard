@@ -140,6 +140,16 @@
 
   /* ---------------- 사용량 배너 (무료 12/20 남음 등) ---------------- */
 
+  /* 2026-12-25 추가: 앱(App Store / Google Play)에서 산 구독이 살아 있으면 "ios" / "android",
+     아니면 null. 이때 웹에서 또 사면 두 곳에서 결제되므로 막고, 해지도 그 스토어에서 해야 한다.
+     서버(webBilling.js)도 같은 검사를 하지만, 카드 등록 창을 띄우기 전에 먼저 알려준다. */
+  function activeStore(status){
+    var paid = (status && status.activePaid) || [];
+    for(var i=0; i<paid.length; i++){ if(paid[i].source !== "web") return paid[i].source; }
+    return null;
+  }
+  function storeName(source){ return source === "ios" ? "App Store" : "Google Play"; }
+
   function renderQuotaBanner(status){
     var el = sj("sjQuotaBanner");
     if(!el) return;
@@ -368,6 +378,10 @@
     // 실제 청구 금액을 계산하며, 이후 정기결제(cron)도 가입 시점에 저장된
     // 이 통화를 그대로 재사용한다(가입 후 사용자가 언어를 바꿔도 통화는 안 바뀜).
     var currency = currentCurrency();
+    // 상태는 결제창을 열 때(openPaywall) 이미 새로 받아둔 값을 쓴다. 여기서 네트워크를 기다리면 브라우저가
+    // 결제 팝업을 막을 수 있다. 그 사이 바뀐 경우는 서버가 청구 직전에 다시 막는다.
+    var store = activeStore(lastStatus);
+    if(store){ setStatus(statusEl, t("paywallOtherStore", storeName(store)), true); return; }
     setStatus(statusEl, t("paywallOpeningChannel", label));
     window.PortOne.requestIssueBillingKey({
       storeId: PORTONE_STORE_ID,
@@ -405,7 +419,8 @@
     withIdToken().then(function(idToken){
       return fetch(WEB_CANCEL_URL, { method: "POST", headers: { "Authorization": "Bearer " + idToken } });
     }).then(function(res){ return res.json(); })
-      .then(function(){
+      .then(function(data){
+        if(data && data.error){ throw new Error(data.error); }
         setStatus(statusEl, t("paywallCancelSuccess"));
         return refreshStatus();
       })
@@ -432,6 +447,10 @@
     if(cancelBtn){ cancelBtn.addEventListener("click", function(){
       if(isNative){
         setStatus(sj("sjPaywallStatus"), t("iosCancelNotice"), false);
+        return;
+      }
+      if(lastStatus && (lastStatus.source === "ios" || lastStatus.source === "android")){
+        setStatus(sj("sjPaywallStatus"), lastStatus.source === "ios" ? t("iosCancelNotice") : t("androidCancelNotice"), false);
         return;
       }
       cancelWeb(sj("sjPaywallStatus"));
