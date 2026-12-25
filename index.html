@@ -643,7 +643,9 @@
 <!-- 2026-09-26 추가: 프로모션 쿠폰 등록(사용자용). -->
 <script src="js/coupon.js?v=20260926a" defer></script>
 <script src="js/ui-modals.js?v=20260926e" defer></script>
-<script src="https://developers.kakao.com/sdk/js/kakao.js" defer></script>
+<!-- 2026-12-25: 카카오 JavaScript SDK v1 -> v2. 버전을 올릴 때는 integrity 값도 함께 바꾼다
+     (https://developers.kakao.com/docs/ko/javascript/download 의 "SRI 복사"). -->
+<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js" integrity="sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj" crossorigin="anonymous" defer></script>
 <script src="https://static.nid.naver.com/js/naveridlogin_js_sdk_2.0.2.js" defer></script>
 <!-- 2026-09 추가: 웹(브라우저) 구독 결제용 포트원(PortOne) V2 브라우저 SDK. iOS 앱
      안에서는 사용하지 않고(대신 RevenueCat/StoreKit), 웹에서 "구독하기"를 누를 때만
