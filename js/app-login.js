@@ -29,13 +29,13 @@
 
   var TEXT = {
     ko: { working: "로그인하는 중이에요…", done: "로그인됐어요. 앱으로 돌아가는 중…", back: "앱으로 돌아가기",
-          fail: "로그인하지 못했어요. 앱으로 돌아가 다시 시도해 주세요." },
+          cancel: "로그인을 취소했어요.", fail: "로그인하지 못했어요. 앱으로 돌아가 다시 시도해 주세요." },
     en: { working: "Signing in…", done: "Signed in. Returning to the app…", back: "Return to the app",
-          fail: "Could not sign in. Return to the app and try again." },
+          cancel: "Sign-in was cancelled.", fail: "Could not sign in. Return to the app and try again." },
     ja: { working: "ログイン中…", done: "ログインしました。アプリに戻ります…", back: "アプリに戻る",
-          fail: "ログインできませんでした。アプリに戻ってもう一度お試しください。" },
+          cancel: "ログインをキャンセルしました。", fail: "ログインできませんでした。アプリに戻ってもう一度お試しください。" },
     zh: { working: "正在登录…", done: "登录成功，正在返回应用…", back: "返回应用",
-          fail: "登录失败，请返回应用重试。" }
+          cancel: "已取消登录。", fail: "登录失败，请返回应用重试。" }
   };
   var T = TEXT[(navigator.language || "ko").slice(0, 2)] || TEXT.en;
   var box = null;
@@ -97,7 +97,7 @@
   if(provider === "naver" && accessToken) body = { accessToken: accessToken, appChallenge: challenge };
   if(!body){
     var cancelled = error === "access_denied";
-    returnToApp(cancelled ? T.back : T.fail, { error: cancelled ? "cancelled" : "failed" });
+    returnToApp(cancelled ? T.cancel : T.fail, { error: cancelled ? "cancelled" : "failed" });
     return;
   }
   show(T.working);
