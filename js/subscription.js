@@ -140,14 +140,15 @@
     if(!status){ el.style.display = "none"; return; }
     var text;
     if(status.unlimited){
-      text = t(status.plan === "promax" ? "quotaProMaxActive" : "quotaAdminActive");
+      text = t("quotaAdminActive");
     } else {
       /* 2026-12-28: 스캔과 직접 저장을 따로 센다. 구독해도 남은 무료 횟수는 남고, 월 한도를 먼저 쓴다. */
       var left = function(limit, used){ return Math.max(0, (limit || 0) - (used || 0)); };
       var freeScans = left(status.freeScansLimit, status.freeScansUsed);
       var freeSaves = left(status.freeSavesLimit, status.freeSavesUsed);
-      if(status.plan === "basic" || status.plan === "pro"){
-        text = t("quotaPaidActive", t(status.plan === "pro" ? "planProName" : "planBasicName"),
+      var names = { basic: "planBasicName", pro: "planProName", promax: "planProMaxName" };
+      if(names[status.plan]){
+        text = t("quotaPaidActive", t(names[status.plan]),
           left(status.periodScansLimit, status.periodScansUsed), status.periodScansLimit || 0,
           left(status.periodSavesLimit, status.periodSavesUsed), status.periodSavesLimit || 0);
         if(freeScans + freeSaves > 0){ text += t("quotaFreeExtra", freeScans, freeSaves); }
