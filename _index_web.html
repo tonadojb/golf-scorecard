@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tonado_GolfScoreCard</title>
+<link rel="icon" href="favicon.ico?v=4">
+<link rel="apple-touch-icon" href="images/app-icon.png?v=3">
+<!-- styles.css에도 js/*.js와 동일하게 ?v=... 캐시 무효화 버전을 붙였습니다.
+     그동안 이 태그만 버전 문자열이 없어서, 네이티브 앱(WKWebView)이 이전
+     버전의 styles.css를 계속 캐시에서 재사용하는 바람에 정산 화면 입력창
+     글자 크기를 16px 이상으로 고친 수정이 기기에 실제로 반영되지 않고
+     있었을 가능성이 있습니다(정산하기 이후 화면이 확대된 채 안 풀리는
+     문제). js 파일들처럼 styles.css를 고칠 때마다 이 버전 값도 반드시
+     함께 올려주세요. -->
+<link rel="stylesheet" href="styles.css?v=20260927e">
+
+</head>
+<body>
+<!-- 새 앱의 카카오·네이버 로그인 연결. auth.js 보다 먼저 실행되어야 한다 (js/app-login.js 설명 참고). -->
+<script src="js/app-login.js?v=20261225a"></script>
+<div class="app">
+<header class="app-header">
+<div class="app-header-top">
+<h1 id="appTitle"><img src="images/app-icon.png?v=5" alt="" class="app-icon-badge"><span class="app-title-text">Tonado_GolfScoreCard</span></h1>
+<div class="header-actions">
+<button id="sjManualBtn" class="lang-btn" type="button" title="사용설명서"><span class="manual-btn-icon">📖</span><span class="manual-btn-text"> 사용설명서</span></button>
+<div class="lang-switcher">
+<button id="langBtn" class="lang-btn">🌐 Language</button>
+<div id="langDropdown" class="lang-dropdown">
+<button data-lang="ko">한국어 (Korean)</button>
+<button data-lang="en">English</button>
+<button data-lang="ja">日本語 (Japanese)</button>
+<button data-lang="zh">中文 (Chinese)</button>
+</div>
+</div>
+</div>
+</div>
+<div class="course-info">
+<input id="courseName" placeholder="골프장 이름을 입력하세요">
+<input id="playDate" type="date">
+</div>
+<div class="course-info">
+<input id="courseSub" placeholder="코스(전반/후반) 예: 토마토,애플">
+<input id="teeOffTime" type="time">
+</div>
+</header>
+<nav class="tabbar">
+<button class="tabbtn active" data-tab="setup" id="tabSetupBtn">👥 팀 설정</button>
+<button class="tabbtn" data-tab="play" id="tabPlayBtn">🏌️ 스코어 입력</button>
+<button class="tabbtn" data-tab="result" id="tabResultBtn">📋 결과</button>
+</nav>
+<main>
+<section id="panel-setup" class="panel active">
+<div class="card">
+<label id="holeCountLabel">홀 수 선택</label>
+<div class="seg" id="holeCountSeg">
+<button data-holecount="9" id="hole9Btn">9홀</button>
+<button data-holecount="18" class="active" id="hole18Btn">18홀</button>
+</div>
+</div>
+<div id="teamsContainer"></div>
+<button id="addTeamBtn" class="btn-primary">+ 팀 추가 (최대 20팀)</button>
+<button id="resetBtn" class="btn-danger">전체 초기화</button>
+</section>
+<section id="panel-play" class="panel">
+<div class="hole-strip" id="holeStrip"></div>
+<div class="card hole-info">
+<div class="hole-info-top">
+<h2 id="holeTitle">1번 홀</h2>
+<div class="par-select" id="parSelect"></div>
+</div>
+<textarea id="holeNote" placeholder="이 홀의 특징을 적어보세요 (도그렉, 벙커, OB, 그린 경사 등)"></textarea>
+</div>
+<div id="scoreInputList"></div>
+<div class="hole-nav">
+<button id="prevHoleBtn">◀ 이전 홀</button>
+<button id="nextHoleBtn">다음 홀 ▶</button>
+</div>
+</section>
+<section id="panel-result" class="panel">
+<div class="seg" id="sortToggle" style="margin-bottom:12px;">
+<button data-sort="team" class="active" id="sortTeamBtn">팀별 보기</button>
+<button data-sort="rank" id="sortRankBtn">🏆 순위별 보기</button>
+</div>
+<!-- 정산/공유 버튼을 맨 아래에서 결과 화면 상단으로 옮겼습니다. 스코어를 불러온 뒤
+     정산까지 마치고 나면 스크롤을 맨 아래까지 내려야 이 버튼들이 나와서 불편하다는
+     피드백이 있어 위로 올렸습니다 (id는 그대로라 settlement.js/share.js의 동작에는
+     영향 없습니다). -->
+<button id="copyBtn" class="btn-primary">📋 결과 복사하기 (SNS 공유)</button>
+<div id="resultCaptureArea">
+<div id="resultSummary"></div>
+<div class="table-wrap">
+<table id="resultTable"></table>
+</div>
+</div>
+<div id="anonymizeSection" class="card">
+<label id="anonymizeLabel">🙈 SNS 공유 시 이름 가리기</label>
+<div id="anonymizeList"></div>
+</div>
+<div id="settlementSection" class="card">
+<label id="settlementLabel">💰 내기 골프 정산</label>
+<p class="settlement-desc" id="settlementDesc">스코어 입력이 끝난 뒤 타당 금액을 입력하고 "정산하기"를 누르면, 버디 이상 · 파4·5 트리플보기 이상 · 파3 더블보기 이상이 나온 홀은 2배로 계산해서 홀별로 주고받을 금액을 보여드려요. (저장되지 않고 화면에만 표시됩니다)</p>
+<p class="settlement-desc" id="settlementNameTip" data-i18n="settlementNameTip">💡 이름이 "김**"처럼 겹쳐 보인다면, "팀 설정" 탭에서 정확한 이름을 입력한 뒤 "정산하기"를 다시 눌러주세요. 새 이름 기준으로 다시 계산돼요.</p>
+<div id="settlementTeamSelectWrap" style="display:none;">
+<label id="settlementTeamSelectLabel" class="settlement-inline-label">정산할 팀</label>
+<select id="settlementTeamSelect"></select>
+</div>
+<div class="settlement-input-row">
+<input type="number" id="settlementStakeInput" min="0" step="1000" placeholder="타당 금액 (예: 1000)">
+<button id="settlementCalcBtn" class="btn-primary" type="button">정산하기</button>
+</div>
+<button id="settlementShareImageBtn" class="btn-primary" type="button" style="display:none;margin-top:10px;letter-spacing:inherit;">🖼️ 정산 결과 이미지로 공유</button>
+<div id="settlementResult"></div>
+</div>
+</section>
+</main>
+<footer class="credit" id="footerText" style="padding:14px 16px 4px;text-align:center;" data-i18n-html="footerTagline">
+  <div style="font-weight:700;font-size:13px;color:#374151;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;gap:6px;"><img src="images/app-icon.png?v=5" alt="" style="width:16px;height:16px;border-radius:4px;display:block;">Tonado_GolfScoreCard</div>
+  <div style="margin-top:4px;font-size:11px;color:#9ca3af;line-height:1.6;">
+    회원가입 후 저장하면 클라우드에 보관되어 언제든 다시 불러올 수 있어요<br>
+    (로그인하지 않으면 이 기기에만 저장됩니다)
+  </div>
+</footer>
+  <a class="made-by" href="https://skyjang.com/" target="_blank" rel="noopener noreferrer">
+    <span class="made-by-label">Made by</span>
+    <svg class="made-by-icon" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="madeByGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#312e81"/>
+          <stop offset="50%" stop-color="#4338ca"/>
+          <stop offset="100%" stop-color="#0e7490"/>
+        </linearGradient>
+        <radialGradient id="madeByGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="46" fill="url(#madeByGrad)" opacity="0.95"/>
+      <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="2"/>
+      <circle cx="18" cy="20" r="0.8" fill="#ffffff" opacity="0.5"/>
+      <circle cx="80" cy="60" r="0.9" fill="#ffffff" opacity="0.5"/>
+      <circle cx="14" cy="70" r="0.7" fill="#ffffff" opacity="0.4"/>
+      <circle cx="60" cy="86" r="0.7" fill="#ffffff" opacity="0.4"/>
+      <g stroke="#e0f2fe" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.9">
+        <line x1="74" y1="28" x2="56" y2="32"/>
+        <line x1="56" y1="32" x2="36" y2="36"/>
+        <line x1="36" y1="36" x2="20" y2="28"/>
+        <line x1="56" y1="32" x2="58" y2="48"/>
+        <line x1="58" y1="48" x2="54" y2="72"/>
+        <line x1="36" y1="36" x2="32" y2="50"/>
+        <line x1="32" y1="50" x2="26" y2="72"/>
+        <line x1="56" y1="32" x2="50" y2="28"/>
+        <line x1="50" y1="28" x2="32" y2="10"/>
+      </g>
+      <g fill="#ffffff">
+        <circle cx="20" cy="28" r="1.8"/>
+        <circle cx="58" cy="48" r="1.8"/>
+        <circle cx="54" cy="72" r="1.8"/>
+        <circle cx="32" cy="50" r="1.8"/>
+        <circle cx="26" cy="72" r="1.8"/>
+        <circle cx="50" cy="28" r="1.6"/>
+      </g>
+      <circle cx="74" cy="28" r="6" fill="url(#madeByGlow)"/>
+      <circle cx="74" cy="28" r="2.6" fill="#ffffff"/>
+      <circle cx="56" cy="32" r="6" fill="url(#madeByGlow)"/>
+      <circle cx="56" cy="32" r="2.6" fill="#ffffff"/>
+      <circle cx="36" cy="36" r="6" fill="url(#madeByGlow)"/>
+      <circle cx="36" cy="36" r="2.6" fill="#ffffff"/>
+      <g transform="translate(32,10)">
+        <circle r="7" fill="url(#madeByGlow)"/>
+        <path d="M0 -6 L1.4 -1.4 L6 0 L1.4 1.4 L0 6 L-1.4 1.4 L-6 0 L-1.4 -1.4 Z" fill="#fef9c3"/>
+      </g>
+    </svg>
+    <span class="made-by-text-wrap">
+      <span class="made-by-text">SkyJANG Labs</span>
+      <span class="made-by-sparkle s1">✦</span>
+      <span class="made-by-sparkle s2">✦</span>
+      <span class="made-by-sparkle s3">✦</span>
+    </span>
+  </a>
+  <!-- 2026-09-22(3차) 수정: 요금 안내가 한 문단에 "·"로 죽 이어붙인 형태라 좁은
+       화면(특히 iOS 앱)에서 줄바꿈이 지저분하게 끊겨 보인다는 피드백을 받아,
+       요금제별로 한 줄씩 나오는 표 형태로 정리했다. 내용(문구/가격)은 그대로 두고
+       레이아웃만 바꿨다. -->
+  <div class="sj-site-footer-info" style="max-width:640px;margin:18px auto 0;padding:14px 16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;text-align:center;">
+    <div style="margin-bottom:2px;font-weight:700;color:#374151;" data-i18n="freeTrialBadge">🆓 스캔 20회 + 직접 저장 20회 무료</div>
+    <div style="margin-bottom:12px;font-size:11px;color:#9ca3af;" data-i18n="freeTrialNote">매달 초기화되지 않는 1회성 혜택입니다</div>
+
+    <div style="display:inline-block;text-align:left;width:100%;max-width:300px;">
+      <div style="font-size:11px;color:#9ca3af;font-weight:600;letter-spacing:.02em;margin-bottom:4px;" data-i18n="pricingSectionLabel">이후 이용료 (자동갱신)</div>
+      <!-- 2026-09-22(4차) 추가: 아래 두 줄의 실제 텍스트/가격은 js/subscription.js의
+           applyLanguagePricing()이 언어(원화/달러)에 맞춰 채워준다 -- 자리표시용
+           한글 텍스트는 JS 실행 전(또는 실패 시) 대비용 기본값이다. -->
+      <div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid #f3f4f6;">
+        <span id="sjFooterPriceBasicLabel">베이직 · 매달 스캔 6회 + 직접 저장 6회</span><span id="sjFooterPriceBasicAmount" style="color:#374151;font-weight:600;white-space:nowrap;">월 1,100원</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;">
+        <span id="sjFooterPriceProLabel">프로 · 매달 스캔 31회 + 직접 저장 31회 (모두 62회)</span><span id="sjFooterPriceProAmount" style="color:#374151;font-weight:600;white-space:nowrap;">월 1,900원</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;">
+        <span id="sjFooterPriceProMaxLabel">ProMax · 매달 스캔 120회 + 직접 저장 100회</span><span id="sjFooterPriceProMaxAmount" style="color:#374151;font-weight:600;white-space:nowrap;">월 2,800원</span>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid #e5e7eb;">
+      <div data-i18n-html="bizInfoHtml">
+        <div style="font-weight:700;font-size:12px;color:#374151;margin-bottom:6px;">스카이장랩스 (SkyJANG Labs)</div>
+        <div style="font-size:11px;color:#9ca3af;line-height:1.8;">
+          대표 장중배 · 사업자등록번호 320-01-04154<br>
+          경기도 안양시 동안구 시민대로 109, 공장동 20층 2008호<br>
+          (호계동, 에이스하이테크시티범계)<br>
+          통신판매업신고번호 발급 진행중 · 010-3926-4502<br>
+          <a href="mailto:manager@skyjang.com" style="color:#9ca3af;text-decoration:underline;">manager@skyjang.com</a>
+        </div>
+      </div>
+      <div style="margin-top:12px;display:flex;justify-content:center;align-items:center;gap:10px;font-size:11px;">
+        <a href="terms.html" style="color:#4338ca;" data-i18n="termsLinkLabel">이용약관</a>
+        <span style="color:#d1d5db;">|</span>
+        <a href="privacy.html" style="color:#4338ca;" data-i18n="privacyLinkLabel">개인정보처리방침</a>
+        <span style="color:#d1d5db;">|</span>
+        <a href="refund.html" style="color:#4338ca;" data-i18n="refundLinkLabel">환불정책</a>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<div id="sjBlockOverlay" class="sj-block-overlay" style="display:none;">
+<div class="sj-block-box">
+<div class="sj-block-icon">⛔</div>
+<p id="sjBlockMessage">점검중입니다.</p>
+</div>
+</div>
+<div id="shareModalOverlay" class="modal-overlay">
+  <div class="modal-box">
+<h3 id="shareModalTitle">공유 방식을 선택하세요</h3>
+<button id="shareAsTextBtn" class="btn-primary">📝 텍스트로 복사</button>
+<button id="shareAsImageBtn" class="btn-primary">🖼️ 이미지로 복사</button>
+<button id="shareCancelBtn" class="btn-danger">취소</button>
+</div>
+</div>
+
+<div class="sj-fab-wrap">
+<button class="sj-fab" id="sjAuthFab" title="계정">👤</button>
+<button class="sj-fab" id="sjOcrFab" title="사진으로 입력">📷</button>
+<button class="sj-fab" id="sjSaveFab" title="클라우드 저장">☁</button>
+<button class="sj-fab" id="sjLoadFab" title="불러오기">📂</button>
+<button class="sj-fab" id="sjFriendsFab" title="친구 관리">👥</button>
+<button class="sj-fab" id="sjRouletteFab" title="친구추천 이벤트" style="display:none;">🎁</button>
+<button class="sj-fab" id="sjCouponFab" title="쿠폰 등록">🎟️</button>
+<button class="sj-fab sj-admin-fab" id="sjAdminFab" title="관리자 페이지" style="display:none;">🛠</button>
+</div>
+
+<div class="sj-modal-overlay" id="sjAuthModal"><div class="sj-modal">
+<button class="sj-close" data-close>×</button>
+<h3 data-i18n="authModalTitle">로그인</h3>
+<div id="sjAuthLoggedOut">
+<button class="sj-social-btn google" id="sjGoogleLogin" data-i18n="googleLoginBtn">Google로 로그인</button>
+<button class="sj-social-btn kakao" id="sjKakaoLogin" data-i18n="kakaoLoginBtn">카카오로 로그인</button>
+<button class="sj-social-btn naver" id="sjNaverLogin" data-i18n="naverLoginBtn">네이버로 로그인</button>
+</div>
+<div id="sjAuthLoggedIn" style="display:none;">
+<p><span data-i18n="loggedInAs">로그인됨:</span> <strong id="sjMyName"></strong></p>
+<button class="sj-secondary" id="sjLogout" data-i18n="logoutBtn">로그아웃</button>
+</div>
+<div class="sj-status" id="sjAuthStatus"></div>
+</div></div>
+
+<div class="sj-modal-overlay" id="sjOcrModal"><div class="sj-modal">
+<button class="sj-close" data-close>×</button>
+<h3 data-i18n="ocrModalTitle">스코어카드 사진으로 입력</h3>
+<p style="font-size:13px;color:#666;" data-i18n="ocrIntroP1">팀마다 스코어카드 사진을 하나씩 선택한 뒤 "분석 시작"을 누르면 팀별로 자동 인식되어 각각 반영됩니다. 팀은 아래에서 바로 추가·삭제할 수 있습니다.</p>
+<p style="font-size:13px;color:#e11d48;font-weight:bold;" data-i18n="ocrIntroP2">⚠ 스캔 이후 스코어가 정확하지 않을 경우 해당 플레이어 체크 후 재검토 눌러주세요.</p>
+<!-- 2026-09 추가: 무료/구독 사용량 배너. js/subscription.js가 sjOcrModal이 열릴 때마다
+     이 안에 "무료 12/20 남음" 같은 문구와 "구독 관리" 버튼을 채워 넣는다. -->
+<div id="sjQuotaBanner" class="sj-status" style="display:none;margin-bottom:10px;"></div>
+<div id="sjOcrTeamList"></div>
+<button type="button" id="sjOcrAddTeamBtn" class="sj-secondary" style="margin-top:0;">+ 팀 추가</button>
+<button class="sj-primary" id="sjAnalyzeBtn" data-i18n="ocrAnalyzeBtn">분석 시작</button>
+<div class="sj-status" id="sjOcrStatus"></div>
+<div id="sjOcrReviewSection" style="display:none;margin-top:14px;border-top:1px solid #eee;padding-top:10px;">
+<p style="font-size:12px;color:#666;margin:0 0 6px;" data-i18n="ocrReviewIntro">스코어가 이상한 선수를 선택하고 재검토를 누르면 같은 사진을 다시 정밀 분석해서 선택한 선수만 수정합니다.</p>
+<div id="sjOcrReviewList"></div>
+<button type="button" id="sjOcrReviewBtn" class="sj-secondary" style="margin-top:6px;" data-i18n="ocrReviewBtn">선택 재검토</button>
+<button type="button" id="sjOcrSkipReviewBtn" class="sj-secondary sj-skip-review-btn" style="margin-top:6px;" data-i18n="ocrSkipReviewBtn">재검토 Pass (저장)</button>
+<div class="sj-status" id="sjOcrReviewStatus"></div>
+</div>
+</div></div>
+
+<!-- 2026-09 추가: 무료 20회 소진 시(또는 사용자가 직접 "구독 관리"를 눌렀을 때) 뜨는
+     구독 안내 모달. js/subscription.js가 채우고 여닫는다. -->
+<div class="sj-modal-overlay" id="sjPaywallModal"><div class="sj-modal">
+<button class="sj-close" data-close>×</button>
+<h3 data-i18n="paywallTitle">💳 구독 안내</h3>
+<p id="sjPaywallReason" style="font-size:13px;color:#666;margin-top:0;"></p>
+<!-- 2026-09-29 추가: 카카오페이 정기결제 심사 보완사항 -- 결제일 기준 30일
+     자동갱신 및 구독 후 서비스 제공 기간을 구독 안내 화면에 명시. 문구는
+     js/i18n.js의 paywallRenewalNotice(실제 재청구 주기인 30일 롤링 방식,
+     firebase-backend/functions/subscription.js의 PLAN_DEFS.billingDays=30을
+     그대로 반영)를 data-i18n-html로 채운다. -->
+<p id="sjPaywallRenewalNotice" data-i18n-html="paywallRenewalNotice" style="font-size:12px;color:#555;background:#f5f6fb;border:1px solid #e5e7eb;border-radius:8px;padding:9px 10px;margin:0 0 12px;line-height:1.5;"></p>
+<!-- 2026-09-22(2차) 추가: 결제수단 선택(카드/카카오페이/네이버페이). data-web-only라
+     iOS 앱(RevenueCat)에서는 자동으로 숨겨집니다(iOS는 애플 In-App Purchase만 사용).
+     카카오페이/네이버페이는 포트원 채널 심사가 끝나기 전까지는 선택은 되지만
+     js/subscription.js의 purchaseWeb()이 안내 메시지를 띄우고 결제를 막습니다.
+     2026-09-22(3차) 추가: 라벨 텍스트에 data-i18n을 달아 언어 전환 시 함께 바뀌게 함. -->
+<div id="sjPaywallPayMethod" data-web-only="1" style="display:flex;gap:14px;margin:0 0 10px;font-size:13px;color:#333;">
+<label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="radio" name="sjPayMethod" value="CARD" checked> <span data-i18n="payMethodCard">카드</span></label>
+<label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="radio" name="sjPayMethod" value="KAKAOPAY"> <span data-i18n="payMethodKakao">카카오페이</span></label>
+<label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="radio" name="sjPayMethod" value="NAVERPAY"> <span data-i18n="payMethodNaver">네이버페이</span></label>
+</div>
+<!-- 2026-09-21 추가: 웹(포트원) 카드 등록은 결제대행사(KG이니시스 등) 정책상 이름/연락처/이메일이
+     필수입니다 -- data-web-only라 iOS 앱(RevenueCat)에서는 자동으로 숨겨집니다. 카카오/네이버
+     로그인은 계정에 이메일이 없는 경우가 많아 이메일도 직접 입력받습니다(로그인 계정에
+     이메일이 있으면 openPaywall()이 미리 채워줍니다). -->
+<div id="sjPaywallCustomerFields" data-web-only="1" style="display:flex;flex-direction:column;gap:8px;margin:0 0 12px;">
+<input type="text" id="sjPaywallName" placeholder="이름 (카드 등록에 필요)" data-i18n-placeholder="paywallNamePlaceholder" style="padding:9px 10px;border:1px solid #d7d8ec;border-radius:8px;font-size:14px;box-sizing:border-box;">
+<input type="tel" id="sjPaywallPhone" placeholder="연락처 (- 없이 숫자만, 예: 01012345678)" data-i18n-placeholder="paywallPhonePlaceholder" style="padding:9px 10px;border:1px solid #d7d8ec;border-radius:8px;font-size:14px;box-sizing:border-box;">
+<input type="email" id="sjPaywallEmail" placeholder="이메일 (카드 등록/영수증에 필요)" data-i18n-placeholder="paywallEmailPlaceholder" style="padding:9px 10px;border:1px solid #d7d8ec;border-radius:8px;font-size:14px;box-sizing:border-box;">
+</div>
+<!-- 가격/이름 텍스트는 js/subscription.js의 applyLanguagePricing()이 언어+통화(원화/달러)에
+     맞춰 아래 id들에 직접 채워 넣습니다(비한국어는 달러 결제: 베이직 $1 / 프로 $2 / ProMax $3). -->
+<div id="sjPaywallPlans" style="display:flex;flex-direction:column;gap:10px;margin:12px 0;">
+<div class="sj-paywall-plan" data-plan="basic" style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;">
+<div style="font-weight:700;font-size:15px;"><span id="sjPlanBasicName">베이직</span> · <span id="sjPlanBasicPrice">월 1,100원</span></div>
+<div id="sjPlanBasicFeature" style="font-size:13px;color:#666;margin:4px 0 10px;">매달 스캔 6회 + 직접 저장 6회</div>
+<button type="button" class="sj-primary sj-paywall-buy-btn" data-plan="basic" id="sjPlanBasicBtn" style="margin:0;">베이직 구독하기</button>
+</div>
+<div class="sj-paywall-plan" data-plan="pro" style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;">
+<div style="font-weight:700;font-size:15px;"><span id="sjPlanProName">프로</span> · <span id="sjPlanProPrice">월 1,900원</span></div>
+<div id="sjPlanProFeature" style="font-size:13px;color:#666;margin:4px 0 10px;">매달 스캔 31회 + 직접 저장 31회 (모두 62회)</div>
+<button type="button" class="sj-primary sj-paywall-buy-btn" data-plan="pro" id="sjPlanProBtn" style="margin:0;">프로 구독하기</button>
+</div>
+<div class="sj-paywall-plan" data-plan="promax" style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;">
+<div style="font-weight:700;font-size:15px;"><span id="sjPlanProMaxName">ProMax</span> · <span id="sjPlanProMaxPrice">월 2,800원</span></div>
+<div id="sjPlanProMaxFeature" style="font-size:13px;color:#666;margin:4px 0 10px;">매달 스캔 120회 + 직접 저장 100회</div>
+<button type="button" class="sj-primary sj-paywall-buy-btn" data-plan="promax" id="sjPlanProMaxBtn" style="margin:0;">ProMax 구독하기</button>
+</div>
+</div>
+<button type="button" class="sj-secondary" id="sjPaywallRestoreBtn" data-i18n="restoreBtn" style="display:none;">구매 복원</button>
+<button type="button" class="sj-secondary" id="sjPaywallCancelBtn" data-i18n="cancelSubBtn" style="display:none;">구독 해지</button>
+<div class="sj-status" id="sjPaywallStatus"></div>
+</div></div>
+
+<div class="sj-modal-overlay" id="sjSaveModal"><div class="sj-modal">
+<button class="sj-close" data-close>×</button>
+<h3 data-i18n="saveModalTitle">클라우드에 라운드 저장</h3>
+<p style="font-size:12px;color:#666;margin:0 0 8px;" data-i18n="saveIntroP">선택한 팀의 전체 스코어(본인 + 동반자 포함)가 그대로 저장됩니다.</p>
+<div class="sj-status" id="sjSaveUpdateNote" style="display:none;margin-bottom:8px;"></div>
+<label id="sjSaveAsNewWrap" style="display:none;align-items:center;gap:6px;font-size:12px;color:#666;margin-bottom:8px;">
+  <input type="checkbox" id="sjSaveAsNewCheckbox"> <span>새 라운드로 별도 저장 (불러온 라운드는 그대로 두기)</span>
+</label>
+<label data-i18n="saveTeamSelectLabel">저장할 팀 선택</label>
+<select id="sjSaveTeamSelect"></select>
+<button class="sj-primary" id="sjConfirmSave" data-i18n="saveConfirmBtn">저장하기</button>
+<div class="sj-status" id="sjSaveStatus"></div>
+</div></div>
+
+<div class="sj-modal-overlay" id="sjLoadModal"><div class="sj-modal">
+<button class="sj-close" data-close>×</button>
+<h3 id="sjLoadModalTitle">저장된 라운드 불러오기</h3>
+<p style="font-size:12px;color:#666;margin:0 0 8px;" data-i18n="loadIntroP">목록에서 라운드를 선택하면 현재 스코어카드에 바로 불러와집니다.</p>
+<button type="button" id="sjMyStatsBtn" class="sj-secondary" style="margin-top:0;margin-bottom:16px;" data-i18n="loadStatsBtn">📊 내 스코어 통계</button>
+<div id="sjMyStatsPanel" class="sj-stats-panel" style="display:none;margin-bottom:16px;"></div>
+<div style="display:flex;gap:6px;margin-bottom:10px;">
+<input type="text" id="sjLoadCourseFilter" placeholder="골프장 이름 검색" style="flex:2;width:auto;">
+<select id="sjLoadYearFilter" style="flex:1;width:auto;"><option value="">전체 연도</option></select>
+</div>
+<div id="sjLoadList"></div>
+<div class="sj-status" id="sjLoadStatus"></div>
+</div></div>
+
+<!-- 2026-09-26 추가: 친구 관리(이름/연락처/은행/계좌번호/메모). 정산(내기 결과)
+     화면에서 등록된 친구 이름이 나오면 저장해둔 계좌번호를 바로 복사할 수 있다. -->
+<div class="sj-modal-overlay" id="sjFriendsModal"><div class="sj-modal">
+<button class="sj-close" data-close>×</button>
+<h3 data-i18n="friendsModalTitle">👥 친구 관리</h3>
+<p style="font-size:12px;color:#666;margin:0 0 10px;" data-i18n="friendsIntroP">이름/연락처/은행/계좌번호/메모를 저장해두면, 내기 정산 결과에서 같은 이름이 나올 때 계좌번호를 바로 복사할 수 있어요.</p>
+<!-- 2026-09-26 추가: 스마트폰(iOS) 기본 연락처 앱에서 이름/전화번호를 바로 불러와
+     아래 입력칸에 채워준다. PC 브라우저 미리보기 등 네이티브 앱이 아닌 곳에서는
+     버튼을 눌러도 "스마트폰 앱에서만 사용할 수 있어요" 안내만 뜬다. -->
+<button type="button" class="sj-secondary" id="sjFriendsImportBtn" data-i18n="friendsImportBtn" style="margin-bottom:10px;">📱 연락처에서 가져오기</button>
+<input type="text" id="sjFriendName" placeholder="이름 (필수)" data-i18n-placeholder="friendsNamePlaceholder" style="padding:9px 10px;border:1px solid #d7d8ec;border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:8px;">
+<input type="tel" id="sjFriendPhone" placeholder="연락처 (선택)" data-i18n-placeholder="friendsPhonePlaceholder" style="padding:9px 10px;border:1px solid #d7d8ec;border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:8px;">
+<input type="text" id="sjFriendBank" placeholder="은행명 (선택, 예: 카카오뱅크)" data-i18n-placeholder="friendsBankPlaceholder" style="padding:9px 10px;border:1px solid #d7d8ec;border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:8px;">
+<input type="text" id="sjFriendAccount" placeholder="계좌번호 (선택)" data-i18n-placeholder="friendsAccountPlaceholder" style="padding:9px 10px;border:1px solid #d7d8ec;border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:8px;">
+<input type="text" id="sjFriendMemo" placeholder="메모 (선택)" data-i18n-placeholder="friendsMemoPlaceholder" style="padding:9px 10px;border:1px solid #d7d8ec;border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:0;">
+<button type="button" class="sj-primary" id="sjFriendsSubmitBtn" data-i18n="friendsAddBtn">추가하기</button>
+<button type="button" class="sj-secondary" id="sjFriendsCancelEditBtn" data-i18n="friendsCancelEditBtn" style="display:none;">취소</button>
+<div class="sj-status" id="sjFriendsStatus"></div>
+<div id="sjFriendsList" style="margin-top:14px;"></div>
+</div></div>
+
+<!-- 2026-09-26 추가: 친구추천 이벤트 + 룰렛. 관리자가 관리 페이지에서 켜둔
+     기간에만 내용이 보인다(js/referral.js가 채운다). -->
+<div class="sj-modal-overlay" id="sjReferralModal"><div class="sj-modal">
+<button class="sj-close" data-close>×</button>
+<h3 data-i18n="referralModalTitle">🎁 친구추천 이벤트</h3>
+<!-- 2026-09-27 수정: 모달을 열자마자(서버 응답이 오기 전) 기본 문구가 그대로
+     보였다가 응답이 오면 룰렛 화면으로 바뀌는 깜빡임이 있었다. 관리자가 이벤트를
+     열어둔 상태라 FAB가 보여서 눌렀는데도 "이벤트가 없습니다" 경고가 먼저 뜨는
+     것처럼 보이는 문제였다 -- 그래서 기본 문구를 중립적인 "불러오는 중"으로 바꾸고,
+     실제로 이벤트가 없다고 서버가 확인해줬을 때만(js/referral.js) "이벤트 없음"
+     문구로 바꾼다. -->
+<div class="sj-status" id="sjReferralNoEvent" data-i18n="referralLoading">불러오는 중...</div>
+<div id="sjReferralBody" style="display:none;">
+<p id="sjReferralHow" style="font-size:13px;color:#666;margin:0 0 10px;"></p>
+<label data-i18n="referralLinkLabel">내 추천 링크</label>
+<div style="display:flex;gap:6px;margin-bottom:4px;">
+<input type="text" id="sjReferralLinkInput" readonly style="flex:1 1 auto;min-width:0;padding:9px 10px;border:1px solid #d7d8ec;border-radius:8px;font-size:13px;box-sizing:border-box;background:#f8f9fc;">
+<button type="button" class="sj-secondary" id="sjReferralCopyBtn" data-i18n="referralCopyBtn" style="flex:0 0 auto;width:auto;margin:0;white-space:nowrap;">복사</button>
+</div>
+<div class="sj-status" id="sjReferralCopyStatus"></div>
+<p style="font-size:11px;color:#9ca3af;margin:6px 0 14px;" data-i18n="referralConfirmedNote">* 추천받은 친구가 실제로 라운드를 1회 이상 저장하면 확정 추천으로 카운트돼요.</p>
+<div id="sjReferralProgress" style="font-size:13px;font-weight:600;margin-bottom:4px;"></div>
+<div id="sjReferralSpinsAvailable" style="font-size:13px;color:#4338ca;font-weight:700;margin-bottom:14px;"></div>
+<div id="sjReferralWheel" class="sj-roulette-host"></div>
+<button type="button" class="sj-primary" id="sjReferralSpinBtn" data-i18n="referralSpinBtn" style="margin-top:14px;">룰렛 돌리기</button>
+<div class="sj-status" id="sjReferralSpinStatus"></div>
+<div id="sjReferralPrizeList" class="sj-referral-prize-list"></div>
+<div id="sjReferralEndsAt" style="font-size:11px;color:#9ca3af;margin-top:10px;"></div>
+</div>
+</div></div>
+
+<!-- 2026-09-26 추가: 프로모션 쿠폰 등록. 관리자가 발급한 코드를 로그인 후
+     등록하면 베이직/프로를 정해진 기간만큼 무료로 받는다. -->
+<div class="sj-modal-overlay" id="sjCouponModal"><div class="sj-modal">
+<button class="sj-close" data-close>×</button>
+<h3 data-i18n="couponModalTitle">🎟️ 쿠폰 등록</h3>
+<p style="font-size:13px;color:#666;margin:0 0 12px;" data-i18n="couponDesc">이벤트에서 받은 쿠폰 코드를 입력하면 혜택을 받을 수 있어요</p>
+<label data-i18n="couponInputLabel">쿠폰 코드</label>
+<input type="text" id="sjCouponCodeInput" data-i18n-placeholder="couponInputPlaceholder" placeholder="쿠폰 코드 입력" style="width:100%;padding:9px 10px;border:1px solid #d7d8ec;border-radius:8px;font-size:14px;box-sizing:border-box;text-transform:uppercase;">
+<button type="button" class="sj-primary" id="sjCouponSubmitBtn" data-i18n="couponSubmitBtn" style="margin-top:10px;">등록하기</button>
+<div class="sj-status" id="sjCouponStatus"></div>
+</div></div>
+
+<div class="sj-modal-overlay" id="sjAdminModal"><div class="sj-modal sj-admin-modal">
+<!-- 2026-09-27 추가: 사용설명서 모달과 같은 이유 -- 내용이 길어서 스크롤한 뒤
+     닫으려면 다시 위로 올려야 하는 불편함이 있었다. 제목+닫기(X)를 sticky
+     헤더로 묶어서 어디까지 스크롤해도 항상 닫을 수 있게 한다. -->
+<div class="sj-admin-modal-head">
+<h3 data-i18n="adminModalTitle">🛠 관리자 페이지</h3>
+<button class="sj-close" data-close>×</button>
+</div>
+<div class="sj-admin-global-card">
+<label class="sj-admin-toggle-row"><input type="checkbox" id="sjAdminGlobalBlockToggle"> <span data-i18n="adminGlobalToggleLabel">관리자 제외 전체 접속금지</span></label>
+<label data-i18n="adminBlockMsgLabel">접속금지 시 표시할 안내 메시지 (비워두면 "점검중입니다." 표시)</label>
+<textarea id="sjAdminBlockMessage" rows="2" placeholder="점검중입니다." data-i18n-placeholder="adminBlockMsgPlaceholder"></textarea>
+<label data-i18n="adminMaxViolationsLabel">스코어카드 아닌 사진 업로드 시 자동 접속금지되는 경고 누적 횟수 (1~20)</label>
+<input type="number" id="sjAdminMaxViolations" min="1" max="20" step="1" value="3">
+<button type="button" id="sjAdminSaveGlobalBlockBtn" class="sj-primary" data-i18n="adminSaveGlobalBtn">전체 설정 저장</button>
+<div class="sj-status" id="sjAdminGlobalStatus"></div>
+</div>
+<div id="sjAdminStatsBar" class="sj-admin-stats-bar"></div>
+<a href="https://console.firebase.google.com/project/skyjang-golfscore/storage/skyjang-golfscore.firebasestorage.app/usage" target="_blank" rel="noopener noreferrer" class="sj-admin-storage-link" data-i18n="adminStorageUsageLink">📦 Storage 사용량 확인 (Firebase 콘솔) ↗</a>
+
+<!-- 2026-09-21 추가: 구독 현황 -- 요금제별 구독자 수 / 연도 선택 가능한 월별
+     결제 합계 그래프. js/admin.js의 loadSubscriptionStats()가 채운다. -->
+<div class="sj-admin-section-title">💳 구독 현황</div>
+<div id="sjAdminSubStatsBar" class="sj-admin-stats-bar"></div>
+<div class="sj-admin-chart-card">
+<div class="sj-admin-chart-title">요금제별 구독자 수</div>
+<div id="sjAdminPlanChart"></div>
+</div>
+<div class="sj-admin-chart-card">
+<div class="sj-admin-chart-title-row">
+<span class="sj-admin-chart-title">월별 결제 합계</span>
+<select id="sjAdminRevenueYearSelect" class="sj-admin-year-select"></select>
+</div>
+<div id="sjAdminRevenueChart"></div>
+<div id="sjAdminRevenueLegend" class="sj-viz-legend"></div>
+<div id="sjAdminRevenueYearTotal" class="sj-admin-year-total"></div>
+<button type="button" id="sjAdminRevenueTableToggle" class="sj-admin-table-toggle-btn">표로 보기</button>
+<div id="sjAdminRevenueTable" class="sj-admin-revenue-table" style="display:none;"></div>
+</div>
+<div class="sj-admin-note">※ 결제 합계 그래프는 2026년 9월 21일부터의 실제 결제 내역만 쌓입니다. 이전 결제 이력은 소급 반영되지 않습니다.</div>
+
+<!-- 2026-09-26 추가: 친구추천 이벤트 + 룰렛 관리. 켜짐/기간은 언제든 다시
+     열었다 닫았다 할 수 있고(같은 기간이면 그동안 쌓인 사용자 진행상황이
+     유지됨), 경품/확률표도 그때그때 수정 가능. -->
+<div class="sj-admin-section-title">🎁 친구추천 이벤트 관리</div>
+<div class="sj-admin-global-card">
+<label class="sj-admin-toggle-row"><input type="checkbox" id="sjAdminRefEventEnabled"> <span>이벤트 켜짐 (관리자 제외 사용자에게 노출)</span></label>
+<div id="sjAdminRefEventLiveBadge" style="font-size:12px;color:#666;margin-bottom:8px;"></div>
+<label>시작일시</label>
+<input type="datetime-local" id="sjAdminRefEventStart" class="sj-admin-compact-datetime">
+<label>종료일시</label>
+<input type="datetime-local" id="sjAdminRefEventEnd" class="sj-admin-compact-datetime">
+<p style="font-size:11px;color:#9ca3af;margin:4px 0 10px;">※ 시작/종료일시를 바꾸면 새 이벤트로 취급되어 그동안 쌓인 사용자별 추천/스핀 기록이 초기화됩니다. 그냥 켰다 끄기만 하거나 경품표만 수정할 때는 초기화되지 않습니다.</p>
+<label>경품표 (확률은 상대 비율이라 합이 100이 아니어도 됩니다)</label>
+<div id="sjAdminRefPrizeRows"></div>
+<button type="button" class="sj-secondary" id="sjAdminRefAddPrizeBtn" style="margin-top:6px;">+ 경품 추가</button>
+<button type="button" class="sj-primary" id="sjAdminRefSaveBtn" style="margin-top:12px;">이벤트 저장</button>
+<div class="sj-status" id="sjAdminRefStatus"></div>
+</div>
+
+<!-- 2026-09-26 추가: 홍보용 쿠폰 발급/관리. 골프채널 인플루언서 등에게 개별
+     코드를 보내서 등록시키면 베이직/프로를 정한 기간만큼 무료로 준다.
+     "최대 사용 인원"을 1로 두면 코드 1개=1계정 전용, 여러 명이 나눠쓸
+     공개 코드로 쓰려면 인원수(또는 0=무제한)를 지정하면 된다. -->
+<div class="sj-admin-section-title">🎟️ 프로모션 쿠폰 발급</div>
+<div class="sj-admin-global-card sj-admin-coupon-generate">
+<select id="sjAdminCouponPlan">
+<option value="basic">베이직</option>
+<option value="pro">프로</option>
+<option value="promax">ProMax</option>
+</select>
+<input type="number" id="sjAdminCouponDays" class="sj-admin-coupon-days" min="1" max="3650" value="30"><span>일</span>
+<input type="number" id="sjAdminCouponQty" class="sj-admin-coupon-qty" min="1" max="50" value="1"><span>개 발급</span>
+<input type="number" id="sjAdminCouponMaxUses" class="sj-admin-coupon-maxuses" min="0" max="100000" value="1"><span>명까지(0=무제한)</span>
+<input type="text" id="sjAdminCouponNote" class="sj-admin-coupon-note" placeholder="메모 (예: OO채널 인플루언서)">
+<label>유효기한 (선택, 비워두면 무기한)</label>
+<input type="datetime-local" id="sjAdminCouponExpires" class="sj-admin-compact-datetime">
+<button type="button" class="sj-primary" id="sjAdminCouponGenerateBtn" style="margin-top:8px;">쿠폰 발급</button>
+<div class="sj-status" id="sjAdminCouponStatus"></div>
+</div>
+<!-- 2026-09-26 추가: 체크박스 다중선택 + 날짜별 그룹핑으로 여러 쿠폰을 한 번에
+     삭제/비활성화/활성화할 수 있게 하는 툴바 + 목록. -->
+<div id="sjAdminCouponBulkBar" class="sj-admin-coupon-bulkbar"></div>
+<div id="sjAdminCouponList" class="sj-admin-coupon-list"></div>
+
+<div class="sj-admin-users-head">
+<span data-i18n="adminUsersHeadLabel">로그인 사용자 목록</span>
+<button type="button" id="sjAdminRefreshBtn" class="sj-secondary sj-admin-refresh-btn" data-i18n="adminRefreshBtn">↻ 새로고침</button>
+</div>
+<!-- 2026-09-26(2차) 추가: 이름/이메일 검색 + 로그인 방식별(네이버/카카오/Gmail) 탭 필터.
+     검색창은 타이핑 중 포커스가 날아가면 안 되므로 여기 고정 배치하고, js/admin.js가
+     input 이벤트만 바인딩한다. 탭 버튼들(개수 포함)은 js가 자유롭게 다시 그린다. -->
+<div class="sj-admin-user-filterbar">
+<input type="text" id="sjAdminUserSearchInput" class="sj-admin-user-search" placeholder="이름 또는 이메일로 검색">
+<div id="sjAdminUserProviderTabs" class="sj-admin-user-provider-tabs"></div>
+</div>
+<div id="sjAdminUserList"></div>
+<div class="sj-status" id="sjAdminStatus"></div>
+</div></div>
+
+<div class="sj-modal-overlay" id="sjManualModal"><div class="sj-modal sj-manual-modal">
+<div class="sj-manual-modal-head">
+<h3 data-i18n="manualModalTitle">📖 사용설명서</h3>
+<button class="sj-close" data-close>×</button>
+</div>
+<div class="sj-manual">
+
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">👤</span><span class="sj-manual-title" data-i18n="manualLoginTitle">로그인</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualLoginDesc">오른쪽 아래 <b>👤 계정</b> 버튼으로 구글·카카오·네이버 계정에 로그인하면 라운드를 클라우드에 저장하고 다시 불러올 수 있어요.</p>
+</div>
+
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">👥</span><span class="sj-manual-title" data-i18n="manualTeamTitle">팀 설정</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualTeamDesc"><b>팀 설정</b> 탭에서 홀 수(9홀/18홀)를 고르고 팀을 추가해 참가자 이름을 입력하세요. 팀은 최대 20개까지 만들 수 있어요.</p>
+</div>
+
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">🏌️</span><span class="sj-manual-title" data-i18n="manualScoreTitle">스코어 입력</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualScoreDesc"><b>스코어 입력</b> 탭에서 홀마다 파(Par)를 선택하고, +/- 버튼으로 각 선수의 스코어를 홀별로 기록하세요.</p>
+</div>
+
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">📷</span><span class="sj-manual-title" data-i18n="manualOcrTitle">사진으로 스코어 인식</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualOcrDesc">오른쪽 아래 <b>📷</b> 버튼으로 스코어카드 사진을 팀별로 한 장씩 올리고 "분석 시작"을 누르면 자동으로 스코어가 입력돼요.</p>
+<ul class="sj-manual-steps">
+<li data-i18n-html="manualOcrStep1"><b>My 선택</b>: 본인 스코어를 표시해요. 보통 첫 줄이 자동으로 선택되지만, 본인 사진이 아니라면 다른 사람을 눌러 바꿀 수 있어요.</li>
+<li data-i18n-html="manualOcrStep2"><b>선택 재검토</b>: 스코어가 잘못 인식된 선수만 체크하고 눌러서 같은 사진을 다시 정밀 분석해요. (재검토도 새로운 스캔과 동일하게 <b>이용 횟수 1회가 차감</b>돼요)</li>
+<li data-i18n-html="manualOcrStep3"><b>재검토 Pass (저장)</b>: 수정할 부분이 없다면 이 버튼으로 바로 창을 닫을 수 있어요.</li>
+<li data-i18n-html="manualOcrStep4"><b>나중에 다시 수정하려면</b>: 저장한 뒤에도 📂 불러오기 목록의 <b>✏ 수정</b> 버튼으로 스코어와 My 지정을 언제든 바꿀 수 있어요.</li>
+</ul>
+</div>
+
+<div class="sj-manual-section sj-manual-warning">
+<div class="sj-manual-head"><span class="sj-manual-icon">⚠️</span><span class="sj-manual-title" data-i18n="manualWarningTitle">업로드 시 주의사항</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualWarningDesc">스코어카드가 아닌 사진(인물, 풍경 등 관계없는 사진)을 올리면 <b>경고 팝업</b>이 뜨고, 경고가 <b>2회</b> 누적된 뒤 <b>3번째</b>로 다시 올리면 자동으로 <b>접속이 차단</b>돼요. 반드시 실제 스코어카드 사진만 올려주세요.</p>
+</div>
+
+<!-- 2026-09-26 추가: 무료 20회 + 베이직/프로 구독 안내가 사용설명서에 빠져있어서 추가. -->
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">💳</span><span class="sj-manual-title" data-i18n="manualSubTitle">요금제 (무료 · 베이직 · 프로 · ProMax)</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualSubDesc">로그인 계정마다 처음 한 번 <b>사진 스캔 20회</b>와 <b>직접 저장 20회</b>를 무료로 쓸 수 있어요. 직접 저장은 손으로 넣은 라운드를 새로 저장할 때 1회를 쓰고, 고쳐서 다시 저장하거나 스캔한 라운드를 저장할 때는 세지 않아요. 라운드를 지워도 쓴 횟수는 돌아오지 않아요. 다 쓰면 <b>베이직</b>(월 1,100원, 해외 1달러: 매달 스캔 6회 + 직접 저장 6회), <b>프로</b>(월 1,900원, 해외 2달러: 매달 스캔 31회 + 직접 저장 31회, 모두 62회), <b>ProMax</b>(월 2,800원, 해외 3달러: 매달 스캔 120회 + 직접 저장 100회) 중 하나를 구독할 수 있어요. 구독하면 이번 달 횟수를 먼저 쓰고, 남은 무료 횟수는 그 뒤에 이어서 써요. 저장한 라운드를 보고 고치는 것은 언제나 무료예요. 결제 방식은 이용 기기마다 달라요: <b>iOS 앱</b>은 App Store 결제(카드·통신사 결제 등 애플이 지원하는 수단, 최근 네이버페이도 Apple 계정에 등록 가능), <b>Android 앱</b>은 Google Play 결제(카드·카카오페이·네이버페이 등 선택 가능), <b>PC·웹</b>은 카드·카카오페이·네이버페이로 결제해요. 결제 시점부터 <b>30일간</b> 서비스가 제공되고, 이후 <b>결제일 기준 30일마다</b> 자동으로 갱신(재결제)돼요. 구독 안내 창에서 <b>구매 복원</b>·<b>구독 해지</b>도 언제든 가능해요.</p>
+</div>
+
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">📋</span><span class="sj-manual-title" data-i18n="manualResultTitle">결과 확인 &amp; 공유</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualResultDesc"><b>결과</b> 탭에서 팀별 · 순위별로 전체 스코어를 확인할 수 있고, 표를 옆으로 밀면 18홀까지 모두 볼 수 있어요. <b>결과 복사하기</b>를 누르면 이미지로 만들어져 카카오톡이나 SNS에 바로 붙여넣을 수 있어요.</p>
+</div>
+
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">💰</span><span class="sj-manual-title" data-i18n="manualSettlementTitle">내기 골프 정산</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualSettlementDesc"><b>결과</b> 탭에서 타당 금액을 입력하고 <b>정산하기</b>를 누르면 홀별로 주고받을 금액을 계산해줘요. 버디 이상 · 파4·5 트리플보기 이상 · 파3 더블보기 이상이 나온 홀은 자동으로 2배가 되고, 홀마다 배수·금액을 직접 눌러 수정할 수도 있어요. (클라우드에 저장되지 않고 화면에서만 계산돼요)</p>
+<ul class="sj-manual-steps">
+<li data-i18n-html="manualSettlementTip"><b>이름이 겹쳐 보일 때</b>: "김**"처럼 같은 성으로 겹쳐 보이면 <b>팀 설정</b> 탭에서 정확한 이름을 입력한 뒤 <b>정산하기</b>를 다시 눌러주세요. 새 이름 기준으로 다시 계산돼요.</li>
+</ul>
+</div>
+
+<!-- 2026-09-26 추가: 친구 관리(계좌 바로 복사 + 연락처 가져오기)가 사용설명서에 빠져있어서 추가. -->
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">📇</span><span class="sj-manual-title" data-i18n="manualFriendsTitle">친구 관리 &amp; 계좌 바로 복사</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualFriendsDesc">오른쪽 아래 <b>👥 친구 관리</b> 버튼으로 자주 같이 치는 사람의 이름·연락처·은행·계좌번호·메모를 저장해두세요. 내기 정산 결과에 저장된 이름과 같은 이름이 나오면 <b>📋 계좌복사</b> 버튼이 함께 떠서 계좌번호만 바로 복사할 수 있어요. 동명이인이 여러 명 등록돼 있으면 메모·연락처로 구분해서 고를 수 있고, 스마트폰 앱에서는 <b>📱 연락처에서 가져오기</b> 버튼으로 아이폰 연락처의 이름·전화번호를 바로 불러올 수도 있어요.</p>
+</div>
+
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">☁</span><span class="sj-manual-title" data-i18n="manualCloudSaveTitle">클라우드 저장</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualCloudSaveDesc">오른쪽 아래 <b>☁</b> 버튼으로 로그인 후 저장할 팀을 선택하면, 그 팀 전체(본인 + 동반자)의 홀별 스코어가 그대로 클라우드에 보관돼요. 날짜 · 시간 · 참가자가 모두 같은 라운드를 다시 저장하면(예: 같은 사진을 재분석한 경우) 새로 추가되지 않고 기존 기록을 덮어써서, 통계에 중복으로 반영되지 않아요.</p>
+</div>
+
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">📂</span><span class="sj-manual-title" data-i18n="manualLoadTitle">불러오기 &amp; 삭제</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualLoadDesc">오른쪽 아래 <b>📂</b> 버튼으로 저장된 라운드 목록을 보고, 골프장 이름이나 연도로 검색할 수 있어요. 목록을 누르면 바로 불러와지고, <b>✏ 수정</b> 버튼으로 스코어와 My 지정을 나중에도 바꿀 수 있어요 (내 스코어 통계에 바로 반영됩니다). 오른쪽 위 ✕ 버튼으로 삭제할 수 있어요.</p>
+</div>
+
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">📊</span><span class="sj-manual-title" data-i18n="manualStatsTitle">내 스코어 통계</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualStatsDesc">불러오기 창 위쪽의 <b>📊 내 스코어 통계</b> 버튼을 누르면 최근 10회 · 20회 · 전체 기준으로 평균/베스트 스코어, 평균 오버파, 파 · 보기 · 더블보기 이상 비율을 한눈에 볼 수 있어요.</p>
+</div>
+
+<div class="sj-manual-section">
+<div class="sj-manual-head"><span class="sj-manual-icon">🌐</span><span class="sj-manual-title" data-i18n="manualLangTitle">언어 변경</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualLangDesc">오른쪽 위 <b>🌐 Language</b> 버튼으로 한국어 · 영어 · 일본어 · 중국어 중 원하는 언어로 바로 바꿀 수 있어요.</p>
+</div>
+
+<p class="sj-manual-footer" data-i18n="manualFooter">궁금한 점이 있으면 이 버튼을 언제든 다시 눌러 확인하세요 ⛳</p>
+<p class="sj-manual-contact" data-i18n="manualContactDesc">문의사항은 manager@skyjang.com 으로 남겨주세요.</p>
+<!-- 2026-09-27 추가: 사용설명서를 끝까지 읽은 뒤 다시 위로 스크롤하지 않고도
+     바로 닫을 수 있도록 맨 아래에도 닫기 버튼을 둔다 (위쪽 X는 이제 스크롤해도
+     항상 따라다니는 sticky 버튼이라 이미 언제든 닫을 수 있지만, 손이 잘 닿는
+     하단에도 하나 더 둬서 더 편하게 만든다). -->
+<button type="button" class="sj-secondary sj-manual-close-btn" data-close data-i18n="manualCloseBtn">닫기</button>
+</div>
+</div></div>
+
+<div class="sj-modal-overlay" id="sjEditRoundModal"><div class="sj-modal sj-edit-modal">
+<button class="sj-close" data-close>×</button>
+<h3>✏ 라운드 수정</h3>
+<div id="sjEditRoundBody"></div>
+<button type="button" id="sjEditRoundSaveBtn" class="sj-primary">수정 저장</button>
+<div class="sj-status" id="sjEditRoundStatus"></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<!-- 아래 js/*.js 의 ?v=... 은 캐시 무효화용 버전 문자열입니다. GitHub Pages/브라우저가
+     이 파일들을 한동안 캐시하기 때문에, js 파일을 수정해서 push할 때마다 이 버전 값을
+     바꿔줘야 사용자 브라우저가 새 코드를 즉시 받아갑니다 (예: 현재값 뒤에 a->b->c 처럼 알파벳만 하나씩 올려주면 됩니다). -->
+<script src="js/i18n.js?v=20261228a" defer></script>
+<script src="js/state.js?v=20260926a" defer></script>
+<script src="js/render-setup.js?v=20260823f" defer></script>
+<script src="js/render-play.js?v=20260823f" defer></script>
+<script src="js/render-result.js?v=20260823f" defer></script>
+<script src="js/settlement.js?v=20260927a" defer></script>
+<script src="js/share.js?v=20260927a" defer></script>
+<script src="js/app.js?v=20260823g" defer></script>
+<script src="js/friends.js?v=20260926c" defer></script>
+<!-- 2026-09-26 추가: 친구추천 이벤트 + 룰렛. auth.js(로그인 직후 추천코드
+     등록 훅)보다 먼저 로드해서 window.__sjReferral이 그 시점에 이미 준비돼 있게 한다. -->
+<script src="js/referral.js?v=20260927a" defer></script>
+<!-- 2026-09-26 추가: 프로모션 쿠폰 등록(사용자용). -->
+<script src="js/coupon.js?v=20260926a" defer></script>
+<script src="js/ui-modals.js?v=20260926e" defer></script>
+<!-- 2026-12-25: 카카오 JavaScript SDK v1 -> v2. 버전을 올릴 때는 integrity 값도 함께 바꾼다
+     (https://developers.kakao.com/docs/ko/javascript/download 의 "SRI 복사"). -->
+<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js" integrity="sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj" crossorigin="anonymous" defer></script>
+<script src="https://static.nid.naver.com/js/naveridlogin_js_sdk_2.0.2.js" defer></script>
+<!-- 2026-09 추가: 웹(브라우저) 구독 결제용 포트원(PortOne) V2 브라우저 SDK. iOS 앱
+     안에서는 사용하지 않고(대신 RevenueCat/StoreKit), 웹에서 "구독하기"를 누를 때만
+     js/subscription.js가 이 전역(window.PortOne)을 호출한다. -->
+<script src="https://cdn.portone.io/v2/browser-sdk.js" defer></script>
+<script type="module" src="js/auth.js?v=20260926e"></script>
+<script src="js/subscription.js?v=20261228a" defer></script>
+<script src="js/ocr.js?v=20261228a" defer></script>
+<script src="js/cloud-save.js?v=20261228a" defer></script>
+<script src="js/cloud-load.js?v=20260926d" defer></script>
+<script src="js/admin.js?v=20261228a" defer></script>
+
+</body>
+</html>

@@ -1,0 +1,6 @@
+# GitHub Pages 가 올리지 않을 파일. 저장소에는 그대로 남는다.
+# 예전 index_*_bkup.html 도 열면 웹 앱이 그대로 떠서 함께 뺀다. (_index_web.html 은 밑줄로 시작해 자동으로 빠진다)
+exclude:
+  - "*_bkup*"
+  - "**/*_bkup*"
+  - WEB_REOPEN.md

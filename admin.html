@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Tonado_GolfScoreCard 관리자</title>
+<link rel="icon" href="favicon.ico?v=4">
+<link rel="stylesheet" href="styles.css?v=20260927e">
+<style>
+  .admin-home{max-width:360px;margin:12vh auto 0;padding:24px;text-align:center;}
+  .admin-home button{min-height:48px;}
+  #sjAdminFab{width:100%;margin-top:12px;border:0;border-radius:8px;background:var(--primary);color:#fff;font-size:16px;cursor:pointer;}
+  #sjLogout{width:100%;margin-top:12px;border:1px solid #ddd;border-radius:8px;background:#fff;font-size:14px;cursor:pointer;}
+</style>
+</head>
+<body>
+<!-- 웹 서비스 중지 뒤에도 관리자가 쓰는 화면 (2026-12-28). 실제 권한 확인은 서버가 한다. -->
+<div class="admin-home">
+<h1>관리자</h1>
+<div id="sjAuthLoggedOut"><button class="sj-social-btn google" id="sjGoogleLogin" type="button">Google로 로그인</button></div>
+<div id="sjAuthLoggedIn" style="display:none;">
+<p>로그인됨: <strong id="sjMyName"></strong></p>
+<p style="font-size:13px;color:#666;">관리자 계정에만 아래에 관리자 화면 버튼이 보여요.</p>
+<button id="sjAdminFab" type="button" style="display:none;">관리자 화면 열기</button>
+<button id="sjLogout" type="button">로그아웃</button>
+</div>
+<div class="sj-status" id="sjAuthStatus"></div>
+</div>
+<div id="toast" class="toast"></div>
+<div id="sjBlockOverlay" class="sj-block-overlay" style="display:none;">
+<div class="sj-block-box">
+<div class="sj-block-icon">⛔</div>
+<p id="sjBlockMessage">점검중입니다.</p>
+</div>
+</div>
+<div class="sj-modal-overlay" id="sjAdminModal"><div class="sj-modal sj-admin-modal">
+<!-- 2026-09-27 추가: 사용설명서 모달과 같은 이유 -- 내용이 길어서 스크롤한 뒤
+     닫으려면 다시 위로 올려야 하는 불편함이 있었다. 제목+닫기(X)를 sticky
+     헤더로 묶어서 어디까지 스크롤해도 항상 닫을 수 있게 한다. -->
+<div class="sj-admin-modal-head">
+<h3 data-i18n="adminModalTitle">🛠 관리자 페이지</h3>
+<button class="sj-close" data-close>×</button>
+</div>
+<div class="sj-admin-global-card">
+<label class="sj-admin-toggle-row"><input type="checkbox" id="sjAdminGlobalBlockToggle"> <span data-i18n="adminGlobalToggleLabel">관리자 제외 전체 접속금지</span></label>
+<label data-i18n="adminBlockMsgLabel">접속금지 시 표시할 안내 메시지 (비워두면 "점검중입니다." 표시)</label>
+<textarea id="sjAdminBlockMessage" rows="2" placeholder="점검중입니다." data-i18n-placeholder="adminBlockMsgPlaceholder"></textarea>
+<label data-i18n="adminMaxViolationsLabel">스코어카드 아닌 사진 업로드 시 자동 접속금지되는 경고 누적 횟수 (1~20)</label>
+<input type="number" id="sjAdminMaxViolations" min="1" max="20" step="1" value="3">
+<button type="button" id="sjAdminSaveGlobalBlockBtn" class="sj-primary" data-i18n="adminSaveGlobalBtn">전체 설정 저장</button>
+<div class="sj-status" id="sjAdminGlobalStatus"></div>
+</div>
+<div id="sjAdminStatsBar" class="sj-admin-stats-bar"></div>
+<a href="https://console.firebase.google.com/project/skyjang-golfscore/storage/skyjang-golfscore.firebasestorage.app/usage" target="_blank" rel="noopener noreferrer" class="sj-admin-storage-link" data-i18n="adminStorageUsageLink">📦 Storage 사용량 확인 (Firebase 콘솔) ↗</a>
+
+<!-- 2026-09-21 추가: 구독 현황 -- 요금제별 구독자 수 / 연도 선택 가능한 월별
+     결제 합계 그래프. js/admin.js의 loadSubscriptionStats()가 채운다. -->
+<div class="sj-admin-section-title">💳 구독 현황</div>
+<div id="sjAdminSubStatsBar" class="sj-admin-stats-bar"></div>
+<div class="sj-admin-chart-card">
+<div class="sj-admin-chart-title">요금제별 구독자 수</div>
+<div id="sjAdminPlanChart"></div>
+</div>
+<div class="sj-admin-chart-card">
+<div class="sj-admin-chart-title-row">
+<span class="sj-admin-chart-title">월별 결제 합계</span>
+<select id="sjAdminRevenueYearSelect" class="sj-admin-year-select"></select>
+</div>
+<div id="sjAdminRevenueChart"></div>
+<div id="sjAdminRevenueLegend" class="sj-viz-legend"></div>
+<div id="sjAdminRevenueYearTotal" class="sj-admin-year-total"></div>
+<button type="button" id="sjAdminRevenueTableToggle" class="sj-admin-table-toggle-btn">표로 보기</button>
+<div id="sjAdminRevenueTable" class="sj-admin-revenue-table" style="display:none;"></div>
+</div>
+<div class="sj-admin-note">※ 결제 합계 그래프는 2026년 9월 21일부터의 실제 결제 내역만 쌓입니다. 이전 결제 이력은 소급 반영되지 않습니다.</div>
+
+<!-- 2026-09-26 추가: 친구추천 이벤트 + 룰렛 관리. 켜짐/기간은 언제든 다시
+     열었다 닫았다 할 수 있고(같은 기간이면 그동안 쌓인 사용자 진행상황이
+     유지됨), 경품/확률표도 그때그때 수정 가능. -->
+<div class="sj-admin-section-title">🎁 친구추천 이벤트 관리</div>
+<div class="sj-admin-global-card">
+<label class="sj-admin-toggle-row"><input type="checkbox" id="sjAdminRefEventEnabled"> <span>이벤트 켜짐 (관리자 제외 사용자에게 노출)</span></label>
+<div id="sjAdminRefEventLiveBadge" style="font-size:12px;color:#666;margin-bottom:8px;"></div>
+<label>시작일시</label>
+<input type="datetime-local" id="sjAdminRefEventStart" class="sj-admin-compact-datetime">
+<label>종료일시</label>
+<input type="datetime-local" id="sjAdminRefEventEnd" class="sj-admin-compact-datetime">
+<p style="font-size:11px;color:#9ca3af;margin:4px 0 10px;">※ 시작/종료일시를 바꾸면 새 이벤트로 취급되어 그동안 쌓인 사용자별 추천/스핀 기록이 초기화됩니다. 그냥 켰다 끄기만 하거나 경품표만 수정할 때는 초기화되지 않습니다.</p>
+<label>경품표 (확률은 상대 비율이라 합이 100이 아니어도 됩니다)</label>
+<div id="sjAdminRefPrizeRows"></div>
+<button type="button" class="sj-secondary" id="sjAdminRefAddPrizeBtn" style="margin-top:6px;">+ 경품 추가</button>
+<button type="button" class="sj-primary" id="sjAdminRefSaveBtn" style="margin-top:12px;">이벤트 저장</button>
+<div class="sj-status" id="sjAdminRefStatus"></div>
+</div>
+
+<!-- 2026-09-26 추가: 홍보용 쿠폰 발급/관리. 골프채널 인플루언서 등에게 개별
+     코드를 보내서 등록시키면 베이직/프로를 정한 기간만큼 무료로 준다.
+     "최대 사용 인원"을 1로 두면 코드 1개=1계정 전용, 여러 명이 나눠쓸
+     공개 코드로 쓰려면 인원수(또는 0=무제한)를 지정하면 된다. -->
+<div class="sj-admin-section-title">🎟️ 프로모션 쿠폰 발급</div>
+<div class="sj-admin-global-card sj-admin-coupon-generate">
+<select id="sjAdminCouponPlan">
+<option value="basic">베이직</option>
+<option value="pro">프로</option>
+<option value="promax">ProMax</option>
+</select>
+<input type="number" id="sjAdminCouponDays" class="sj-admin-coupon-days" min="1" max="3650" value="30"><span>일</span>
+<input type="number" id="sjAdminCouponQty" class="sj-admin-coupon-qty" min="1" max="50" value="1"><span>개 발급</span>
+<input type="number" id="sjAdminCouponMaxUses" class="sj-admin-coupon-maxuses" min="0" max="100000" value="1"><span>명까지(0=무제한)</span>
+<input type="text" id="sjAdminCouponNote" class="sj-admin-coupon-note" placeholder="메모 (예: OO채널 인플루언서)">
+<label>유효기한 (선택, 비워두면 무기한)</label>
+<input type="datetime-local" id="sjAdminCouponExpires" class="sj-admin-compact-datetime">
+<button type="button" class="sj-primary" id="sjAdminCouponGenerateBtn" style="margin-top:8px;">쿠폰 발급</button>
+<div class="sj-status" id="sjAdminCouponStatus"></div>
+</div>
+<!-- 2026-09-26 추가: 체크박스 다중선택 + 날짜별 그룹핑으로 여러 쿠폰을 한 번에
+     삭제/비활성화/활성화할 수 있게 하는 툴바 + 목록. -->
+<div id="sjAdminCouponBulkBar" class="sj-admin-coupon-bulkbar"></div>
+<div id="sjAdminCouponList" class="sj-admin-coupon-list"></div>
+
+<div class="sj-admin-users-head">
+<span data-i18n="adminUsersHeadLabel">로그인 사용자 목록</span>
+<button type="button" id="sjAdminRefreshBtn" class="sj-secondary sj-admin-refresh-btn" data-i18n="adminRefreshBtn">↻ 새로고침</button>
+</div>
+<!-- 2026-09-26(2차) 추가: 이름/이메일 검색 + 로그인 방식별(네이버/카카오/Gmail) 탭 필터.
+     검색창은 타이핑 중 포커스가 날아가면 안 되므로 여기 고정 배치하고, js/admin.js가
+     input 이벤트만 바인딩한다. 탭 버튼들(개수 포함)은 js가 자유롭게 다시 그린다. -->
+<div class="sj-admin-user-filterbar">
+<input type="text" id="sjAdminUserSearchInput" class="sj-admin-user-search" placeholder="이름 또는 이메일로 검색">
+<div id="sjAdminUserProviderTabs" class="sj-admin-user-provider-tabs"></div>
+</div>
+<div id="sjAdminUserList"></div>
+<div class="sj-status" id="sjAdminStatus"></div>
+</div></div>
+<script>
+document.querySelectorAll("[data-close]").forEach(function(b){
+  b.addEventListener("click", function(){ b.closest(".sj-modal-overlay").classList.remove("open"); });
+});
+document.getElementById("sjAdminFab").addEventListener("click", function(){
+  window.__sjAdmin.onOpen();
+  document.getElementById("sjAdminModal").classList.add("open");
+});
+</script>
+<script type="module" src="js/auth.js?v=20260926e"></script>
+<script src="js/admin.js?v=20261228a" defer></script>
+</body>
+</html>
