@@ -51,6 +51,11 @@
 <button type="button" id="sjAdminSaveGlobalBlockBtn" class="sj-primary" data-i18n="adminSaveGlobalBtn">전체 설정 저장</button>
 <div class="sj-status" id="sjAdminGlobalStatus"></div>
 </div>
+<div class="sj-admin-global-card">
+<label class="sj-admin-toggle-row"><input type="checkbox" id="sjAdminPhotoCheckToggle" disabled> <span>스코어카드를 못 찾은 사진을 외부 AI(Gemini)로 확인</span></label>
+<p style="font-size:12px;color:#666;margin:4px 0 0;">켜면 앱이 못 찾은 사진만 서버로 보내 확인하고, 관계없는 사진이면 경고해요. 사진 한 장마다 비용이 들어요. 끄면 사진을 보내지 않고 비용과 경고가 모두 멈춰요. 누르면 바로 저장돼요.</p>
+<div class="sj-status" id="sjAdminPhotoCheckStatus"></div>
+</div>
 <div id="sjAdminStatsBar" class="sj-admin-stats-bar"></div>
 <a href="https://console.firebase.google.com/project/skyjang-golfscore/storage/skyjang-golfscore.firebasestorage.app/usage" target="_blank" rel="noopener noreferrer" class="sj-admin-storage-link" data-i18n="adminStorageUsageLink">📦 Storage 사용량 확인 (Firebase 콘솔) ↗</a>
 
@@ -143,6 +148,6 @@ document.getElementById("sjAdminFab").addEventListener("click", function(){
 });
 </script>
 <script type="module" src="js/auth.js?v=20260926e"></script>
-<script src="js/admin.js?v=20261228a" defer></script>
+<script src="js/admin.js?v=20261228b" defer></script>
 </body>
 </html>

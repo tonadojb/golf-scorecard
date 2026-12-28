@@ -5,6 +5,7 @@
   var FORCE_LOGOUT_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminForceLogout";
   var SET_BAN_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminSetBan";
   var GET_CONFIG_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminGetConfig";
+  var PHOTO_CHECK_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminPhotoCheck";
   var SET_GLOBAL_BLOCK_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminSetGlobalBlock";
   var SET_VIOLATION_COUNT_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminSetViolationCount";
   var GET_USER_VIOLATIONS_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminGetUserViolations";
@@ -507,6 +508,38 @@
       }).catch(function(e){
         if(status){ status.className = "sj-status error"; status.textContent = "저장 실패: " + (e && e.message ? e.message : e); }
       }).then(function(){ btn.disabled = false; });
+    });
+  }
+
+  /* 외부 AI 사진 확인 켜고 끄기 (2026-12-28). enabled 를 빼고 부르면 지금 값만 읽는다.
+     화면은 서버가 돌려준 값으로만 바꿔서, 저장에 실패하면 원래 상태로 돌아간다. */
+  function photoCheck(enabled){
+    var toggle = sj("sjAdminPhotoCheckToggle");
+    var status = sj("sjAdminPhotoCheckStatus");
+    if(!toggle) return;
+    var saving = enabled !== undefined;
+    toggle.disabled = true;
+    if(status){ status.className = "sj-status"; status.textContent = saving ? "저장 중..." : ""; }
+    return withIdToken(function(idToken){
+      return authedFetch(PHOTO_CHECK_URL, idToken, saving ? { enabled: enabled } : {});
+    }).then(function(data){
+      toggle.checked = data.enabled === true;
+      toggle.disabled = false;
+      if(status && saving) status.textContent = data.enabled ? "켰어요. 바로 적용돼요." : "껐어요. 바로 적용돼요.";
+    }).catch(function(e){
+      if(saving){ toggle.checked = !enabled; toggle.disabled = false; }
+      if(status){ status.className = "sj-status error"; status.textContent = (saving ? "저장 실패: " : "불러오기 실패: ") + (e && e.message ? e.message : e); }
+    });
+  }
+
+  function bindPhotoCheck(){
+    var toggle = sj("sjAdminPhotoCheckToggle");
+    if(toggle) toggle.addEventListener("change", function(){
+      if(toggle.checked && !confirm("켜기 전에 개인정보처리방침을 먼저 고쳐 올려야 해요.\n\n공개된 처리방침에 '스코어카드를 찾지 못한 사진을 서버로 보내 Google Gemini로 확인한다'는 내용이 있나요? 아직 없다면 취소해 주세요.")){
+        toggle.checked = false;
+        return;
+      }
+      photoCheck(toggle.checked);
     });
   }
 
@@ -1247,6 +1280,7 @@
 
   function onOpen(){
     loadConfig();
+    photoCheck();
     loadUsers();
     loadSubscriptionStats();
     loadReferralEvent();
@@ -1256,6 +1290,7 @@
   bindUserListEvents();
   bindUserFilterEvents();
   bindGlobalBlockSave();
+  bindPhotoCheck();
   bindRefresh();
   bindRevenueControls();
   bindPrizeRowsEvents();
