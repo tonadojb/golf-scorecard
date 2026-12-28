@@ -27,9 +27,9 @@
   // 고정으로 짝지어져야 어느 그래프에서도 "베이직=파랑"처럼 색이 흔들리지 않는다.
   // (2026-09-22: 한때 프로 단건결제 1/2/3개월 옵션이 있어 카테고리가 5개까지
   // 늘었었지만, 그 옵션 자체를 없애면서 베이직/프로 두 카테고리로 되돌렸다.)
-  var PLAN_KEYS_ORDER = ["basic", "pro"];
-  var PLAN_COLORS = { basic: "#2a78d6", pro: "#eb6834" };
-  var PLAN_SHORT_LABELS = { basic: "베이직", pro: "프로 월간" };
+  var PLAN_KEYS_ORDER = ["basic", "pro", "promax"];
+  var PLAN_COLORS = { basic: "#2a78d6", pro: "#eb6834", promax: "#1baf7a" };
+  var PLAN_SHORT_LABELS = { basic: "베이직", pro: "프로 월간", promax: "ProMax 월간" };
   // 2026-09-26 추가: 사용자 목록에서 유료 구독자가 어떤 경로로 그 구독을 갖게
   // 됐는지(웹 결제/iOS 결제/관리자 지급/이벤트 당첨) 바로 알 수 있게 라벨링.
   var SUB_SOURCE_LABELS = { web: "웹 결제", ios: "iOS 결제", admin_grant: "관리자 지급", event_roulette: "이벤트 당첨", coupon: "쿠폰 등록" };
@@ -91,7 +91,7 @@
     var badge = u.isAdmin ? '<span class="sj-admin-badge admin">관리자</span>' : "";
     var bannedBadge = u.banned ? '<span class="sj-admin-badge banned">접속금지됨</span>' : "";
     // 2026-09-26 추가: 지금 유료 구독 중이면 어떤 요금제인지 이름 옆에 바로 보이게.
-    var planBadge = (u.plan === "basic" || u.plan === "pro")
+    var planBadge = (PLAN_SHORT_LABELS[u.plan])
       ? '<span class="sj-admin-badge plan-' + u.plan + '">' + escapeHtmlLocal(u.planLabel || PLAN_SHORT_LABELS[u.plan]) + '</span>'
       : "";
     var actions = u.isAdmin ? "" :
@@ -126,6 +126,7 @@
         '<select class="sj-admin-grant-plan" data-uid="' + escapeHtmlLocal(u.uid) + '">' +
           '<option value="basic">베이직</option>' +
           '<option value="pro">프로</option>' +
+          '<option value="promax">ProMax</option>' +
         '</select>' +
         '<input type="number" class="sj-admin-grant-days" min="1" max="3650" value="30" data-uid="' + escapeHtmlLocal(u.uid) + '"> 일' +
         '<button type="button" class="sj-admin-grant-btn" data-uid="' + escapeHtmlLocal(u.uid) + '">부여</button>' +
@@ -145,7 +146,7 @@
     // (2026-09-26 2차 수정: "무료"라는 표현이 쿠폰/이벤트로 무료 이용 중인
     // 사람과 헷갈린다는 피드백이 있어서, 정말 구독이 없는 사람만 이렇게 표시).
     var subMetaText = "비구독자";
-    if(u.plan === "basic" || u.plan === "pro"){
+    if(PLAN_SHORT_LABELS[u.plan]){
       var parts = [u.planLabel || PLAN_SHORT_LABELS[u.plan]];
       if(u.subSource && SUB_SOURCE_LABELS[u.subSource]) parts.push(SUB_SOURCE_LABELS[u.subSource]);
       var periodText = (u.subStartAt ? fmtTime(u.subStartAt) : "시작일 미상") + " ~ " +
@@ -360,7 +361,7 @@
           alert("부여 기간(일)은 1~3650 사이의 숫자로 입력해주세요.");
           return;
         }
-        if(!confirm((planKey === "pro" ? "프로" : "베이직") + " " + days + "일을 결제 없이 무료로 부여할까요?")) return;
+        if(!confirm(PLAN_LABELS_FOR_PRIZE[planKey] + " " + days + "일을 결제 없이 무료로 부여할까요?")) return;
         grantBtn.disabled = true;
         withIdToken(function(idToken){
           return authedFetch(GRANT_FREE_URL, idToken, { uid: gUid, planKey: planKey, days: days });
@@ -817,17 +818,18 @@
      관리한다. 기간을 바꾸지 않는 한(그냥 켰다 끄거나 경품표만 수정) 그동안
      쌓인 사용자별 추천/스핀 진행 상황은 서버(referral.js)가 그대로 보존한다. */
 
-  var PLAN_LABELS_FOR_PRIZE = { basic: "베이직", pro: "프로" };
+  var PLAN_LABELS_FOR_PRIZE = { basic: "베이직", pro: "프로", promax: "ProMax" };
 
   function prizeRowHtml(p, idx){
     p = p || {};
-    var planKey = p.planKey === "pro" ? "pro" : (p.planKey === "none" ? "none" : "basic");
+    var planKey = (PLAN_LABELS_FOR_PRIZE[p.planKey] || p.planKey === "none") ? p.planKey : "basic";
     var isNoWin = planKey === "none";
     return '<div class="sj-admin-prize-row" data-idx="' + idx + '">' +
       '<input type="text" class="sj-admin-prize-label" placeholder="경품명 (예: 베이직 무료 1개월)" value="' + escapeHtmlLocal(p.label || "") + '">' +
       '<select class="sj-admin-prize-plan">' +
         '<option value="basic"' + (planKey === "basic" ? " selected" : "") + '>베이직</option>' +
         '<option value="pro"' + (planKey === "pro" ? " selected" : "") + '>프로</option>' +
+        '<option value="promax"' + (planKey === "promax" ? " selected" : "") + '>ProMax</option>' +
         // 2026-09-26 추가: "꽝"(당첨 없음) -- 원판에서 자리만 차지하고 당첨돼도
         // 아무 것도 지급하지 않는다. 사용자에게 확률은 전혀 보여주지 않으므로
         // 여기(관리자 화면)에서만 %가 보인다.
@@ -900,7 +902,7 @@
       var weight = parseFloat(row.querySelector(".sj-admin-prize-weight").value);
       return { label: label, planKey: planKey, days: days, weight: weight };
     }).filter(function(p){
-      var validPlan = (p.planKey === "basic" || p.planKey === "pro" || p.planKey === "none");
+      var validPlan = !!(PLAN_LABELS_FOR_PRIZE[p.planKey] || p.planKey === "none");
       var validDays = (p.planKey === "none") ? true : (Number.isFinite(p.days) && p.days > 0);
       return p.label && validPlan && validDays && Number.isFinite(p.weight) && p.weight > 0;
     });

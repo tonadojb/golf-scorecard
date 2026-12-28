@@ -51,11 +51,11 @@
   // 2026-09-22: 장기(1년/2년) 요금제를 웹/iOS 양쪽에서 전부 제거했고, 뒤이어
   // 추가했던 프로 1/2/3개월 단건결제(웹 전용) 옵션도 다시 없앴습니다. 이제
   // 웹/iOS 모두 basic/pro 월간 자동갱신 구독 두 가지만 남습니다.
-  var IOS_PRODUCT_IDS = { basic: "com.skyjang.golfscorecard.basic.monthly", pro: "com.skyjang.golfscorecard.pro.monthly" };
+  var IOS_PRODUCT_IDS = { basic: "com.skyjang.golfscorecard.basic.monthly", pro: "com.skyjang.golfscorecard.pro.monthly", promax: "com.skyjang.golfscorecard.promax.monthly" };
 
   // 결제창(카드 등록) 및 주문명에 쓰는 요금제별 표시 이름.
   // firebase-backend/functions/subscription.js의 PLAN_DEFS.label과 맞춰둘 것.
-  var PLAN_LABELS = { basic: "베이직 월간", pro: "프로 월간" };
+  var PLAN_LABELS = { basic: "베이직 월간", pro: "프로 월간", promax: "ProMax 월간" };
 
   /* 2026-09-22(4차) 추가: 다국어(i18n) + 해외결제(달러) 지원.
      한국어(ko)를 고르면 원화(KRW), 그 외 언어(en/ja/zh)는 전부 달러(USD)로 결제됩니다.
@@ -63,8 +63,9 @@
      반드시 정확히 같아야 합니다(실제 청구는 서버가 계산하며, 여기 값은 화면
      표시용입니다). */
   var PLAN_PRICES = {
-    basic: { krw: 1100, usd: 0.9 },
-    pro:   { krw: 1900, usd: 1.7 }
+    basic: { krw: 1100, usd: 1 },
+    pro:   { krw: 1900, usd: 2 },
+    promax: { krw: 2800, usd: 3 }
   };
 
   function currentCurrency(){
@@ -85,35 +86,18 @@
      renderAll() 시점에는 아직 이 파일이 로드되기 전이라 그때는 아무 효과가
      없다 -- 그래서 이 파일 스스로도 맨 아래에서 한 번 호출한다). */
   function applyLanguagePricing(){
-    var basicPrice = t("priceMonthly", PLAN_PRICES.basic.krw, PLAN_PRICES.basic.usd);
-    var proPrice = t("priceMonthly", PLAN_PRICES.pro.krw, PLAN_PRICES.pro.usd);
-
-    var basicNameEl = sj("sjPlanBasicName");
-    var basicPriceEl = sj("sjPlanBasicPrice");
-    var basicFeatureEl = sj("sjPlanBasicFeature");
-    var basicBtnEl = sj("sjPlanBasicBtn");
-    if(basicNameEl) basicNameEl.textContent = t("planBasicName");
-    if(basicPriceEl) basicPriceEl.textContent = basicPrice;
-    if(basicFeatureEl) basicFeatureEl.textContent = t("planBasicFeature");
-    if(basicBtnEl) basicBtnEl.textContent = t("planBasicBtn");
-
-    var proNameEl = sj("sjPlanProName");
-    var proPriceEl = sj("sjPlanProPrice");
-    var proFeatureEl = sj("sjPlanProFeature");
-    var proBtnEl = sj("sjPlanProBtn");
-    if(proNameEl) proNameEl.textContent = t("planProName");
-    if(proPriceEl) proPriceEl.textContent = proPrice;
-    if(proFeatureEl) proFeatureEl.textContent = t("planProFeature");
-    if(proBtnEl) proBtnEl.textContent = t("planProBtn");
-
-    var footerBasicLabel = sj("sjFooterPriceBasicLabel");
-    var footerBasicAmount = sj("sjFooterPriceBasicAmount");
-    var footerProLabel = sj("sjFooterPriceProLabel");
-    var footerProAmount = sj("sjFooterPriceProAmount");
-    if(footerBasicLabel) footerBasicLabel.textContent = t("planBasicName") + " · " + t("planBasicFeature");
-    if(footerBasicAmount) footerBasicAmount.textContent = basicPrice;
-    if(footerProLabel) footerProLabel.textContent = t("planProName") + " · " + t("planProFeature");
-    if(footerProAmount) footerProAmount.textContent = proPrice;
+    function put(id, text){ var el = sj(id); if(el) el.textContent = text; }
+    [["basic", "Basic"], ["pro", "Pro"], ["promax", "ProMax"]].forEach(function(p){
+      var name = t("plan" + p[1] + "Name");
+      var feature = t("plan" + p[1] + "Feature");
+      var price = t("priceMonthly", PLAN_PRICES[p[0]].krw, PLAN_PRICES[p[0]].usd);
+      put("sjPlan" + p[1] + "Name", name);
+      put("sjPlan" + p[1] + "Price", price);
+      put("sjPlan" + p[1] + "Feature", feature);
+      put("sjPlan" + p[1] + "Btn", t("plan" + p[1] + "Btn"));
+      put("sjFooterPrice" + p[1] + "Label", name + " · " + feature);
+      put("sjFooterPrice" + p[1] + "Amount", price);
+    });
 
     var quotaEl = sj("sjQuotaBanner");
     if(quotaEl && quotaEl.style.display !== "none" && lastStatus){ renderQuotaBanner(lastStatus); }
@@ -156,13 +140,20 @@
     if(!status){ el.style.display = "none"; return; }
     var text;
     if(status.unlimited){
-      text = (status.plan === "pro") ? t("quotaProActive") : t("quotaAdminActive");
-    } else if(status.plan === "basic"){
-      var left = Math.max(0, (status.periodScansLimit || 0) - (status.periodScansUsed || 0));
-      text = t("quotaBasicActive", (status.periodScansUsed || 0), status.periodScansLimit, left);
+      text = t(status.plan === "promax" ? "quotaProMaxActive" : "quotaAdminActive");
     } else {
-      var freeLeft = Math.max(0, (status.freeScansLimit || 0) - (status.freeScansUsed || 0));
-      text = t("quotaFreeLeft", (status.freeScansUsed || 0), status.freeScansLimit, freeLeft);
+      /* 2026-12-28: 스캔과 직접 저장을 따로 센다. 구독해도 남은 무료 횟수는 남고, 월 한도를 먼저 쓴다. */
+      var left = function(limit, used){ return Math.max(0, (limit || 0) - (used || 0)); };
+      var freeScans = left(status.freeScansLimit, status.freeScansUsed);
+      var freeSaves = left(status.freeSavesLimit, status.freeSavesUsed);
+      if(status.plan === "basic" || status.plan === "pro"){
+        text = t("quotaPaidActive", t(status.plan === "pro" ? "planProName" : "planBasicName"),
+          left(status.periodScansLimit, status.periodScansUsed), status.periodScansLimit || 0,
+          left(status.periodSavesLimit, status.periodSavesUsed), status.periodSavesLimit || 0);
+        if(freeScans + freeSaves > 0){ text += t("quotaFreeExtra", freeScans, freeSaves); }
+      } else {
+        text = t("quotaFreeLeft", freeScans, status.freeScansLimit || 0, freeSaves, status.freeSavesLimit || 0);
+      }
     }
     if(status.cancelAtPeriodEnd && status.expiresAt){
       text += t("quotaCancelNote", status.expiresAt.slice(0, 10));

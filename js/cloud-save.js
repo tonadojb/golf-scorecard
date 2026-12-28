@@ -93,7 +93,17 @@
       status.className = "sj-status";
       status.textContent = "저장 중...";
 
+      /* 손으로 넣은 새 라운드는 직접 저장 1회를 쓴다(서버가 센다). 저장이 끝날 때까지 같은 번호를
+         보내므로 응답을 못 받아 다시 눌러도 한 번만 센다. 스캔한 팀은 번호를 보내지 않는다. */
+      function newSaveKey(){
+        return "web-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+      }
+
       function createNew(idToken){
+        if(!team.fromScan){
+          if(!team.saveKey){ team.saveKey = newSaveKey(); save(); }
+          body.saveKey = team.saveKey;
+        }
         return fetch(COMMIT_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
@@ -103,10 +113,18 @@
             if(window.__sjAuth && window.__sjAuth.handleBlocked){ window.__sjAuth.handleBlocked(data.error); }
             throw new Error(data.error || "접속이 제한되었습니다.");
           }
+          if(data && data.quotaExceeded){
+            if(window.__sjSubscription){ window.__sjSubscription.openPaywall(data.error); }
+            throw new Error(data.error);
+          }
           if(data && data.error){ throw new Error(data.error); }
+          delete team.saveKey;
+          delete team.fromScan;
           /* 새로 만든 문서를 이제부터 "불러온 라운드"로 취급 -- 바로 이어서
              다시 저장을 눌러도 중복 생성되지 않고 이 문서가 수정되도록 한다. */
-          if(data && data.id){ state.cloudRoundId = data.id; if(typeof save === "function") save(); }
+          if(data && data.id){ state.cloudRoundId = data.id; }
+          save();
+          if(window.__sjSubscription){ window.__sjSubscription.refreshBanner(); }
           status.textContent = "저장 완료! (본인 + 동반자 전체 스코어가 저장되었습니다)";
         });
       }
