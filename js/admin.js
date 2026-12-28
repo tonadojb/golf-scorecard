@@ -205,7 +205,9 @@
   }
 
   function renderBudget(b){
-    if(!b.connected){ return "아직 금액을 받지 못했어요. Google Cloud에서 예산을 연결하면 몇 시간 뒤 나와요."; }
+    if(!b.connected){
+      return "<div>월 예산 " + escapeHtmlLocal(money(b.budget, b.currency)) + "</div><div>사용 금액은 아직 받지 못했어요. Google Cloud에서 예산을 연결하면 몇 시간 뒤 나와요.</div>";
+    }
     var over = b.budget > 0 && b.cost > b.budget;
     var color = over ? "#b3261e" : "#2a78d6";
     var width = Math.min(Math.max(b.percent || 0, 0), 100);
@@ -214,7 +216,44 @@
       (b.percent === null ? "" :
         '<div style="height:8px;border-radius:4px;background:#e5e7eb;margin:8px 0;overflow:hidden;"><div style="height:100%;width:' + width + '%;background:' + color + ';"></div></div>' +
         '<div' + (over ? ' style="color:#b3261e;font-weight:700;"' : "") + '>예산의 ' + Number(b.percent) + '%를 썼어요' + (over ? " (예산을 넘었어요)" : "") + '</div>') +
-      '<div style="font-size:12px;color:#666;margin-top:4px;">Google이 ' + escapeHtmlLocal(fmtTime(b.updatedAt)) + '에 알려 준 금액이에요. 몇 시간 늦을 수 있어요.</div>';
+      '<div style="font-size:12px;color:#666;margin-top:4px;">Google이 ' + escapeHtmlLocal(fmtTime(b.updatedAt)) + '에 알려 준 금액이에요. 몇 시간 늦을 수 있어요.</div>' +
+      (b.googleBudget === b.budget ? "" :
+        '<div style="font-size:12px;color:#666;">Google 알림 메일은 Google Cloud에 적은 ' + escapeHtmlLocal(money(b.googleBudget, b.currency)) + ' 기준으로 와요.</div>');
+  }
+
+  /* 월 예산 바꾸기 (2026-12-29 사용자 요청). 저장하면 서버가 돌려준 값으로 다시 그린다. */
+  function budgetForm(b){
+    return '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;">' +
+      '<label for="sjAdminBudgetInput">월 예산 바꾸기</label>' +
+      '<input id="sjAdminBudgetInput" type="number" min="1" max="100000000" step="1" inputmode="numeric" style="width:130px;padding:6px;" value="' + Number(b.budget) + '">' +
+      '<button type="button" id="sjAdminBudgetSave" style="padding:6px 14px;">저장</button></div>' +
+      '<div class="sj-status" id="sjAdminBudgetStatus"></div>';
+  }
+
+  function showBudget(b){
+    sj("sjAdminBudget").innerHTML = "<b>이번 달 서버 비용</b>" + renderBudget(b) + budgetForm(b);
+    sj("sjAdminBudgetSave").addEventListener("click", saveBudget);
+  }
+
+  function saveBudget(){
+    var btn = sj("sjAdminBudgetSave");
+    var status = sj("sjAdminBudgetStatus");
+    var amount = Number(sj("sjAdminBudgetInput").value);
+    if(!Number.isInteger(amount) || amount < 1 || amount > 100000000){
+      status.className = "sj-status error";
+      status.textContent = "1부터 100,000,000까지의 숫자로 적어 주세요.";
+      return;
+    }
+    btn.disabled = true;
+    status.className = "sj-status";
+    status.textContent = "저장 중...";
+    withIdToken(function(idToken){ return authedFetch(BUDGET_URL, idToken, { budget: amount }); })
+      .then(function(b){ showBudget(b); sj("sjAdminBudgetStatus").textContent = "저장했어요."; })
+      .catch(function(e){
+        btn.disabled = false;
+        status.className = "sj-status error";
+        status.textContent = "저장 실패: " + (e && e.message ? e.message : e);
+      });
   }
 
   function loadBudget(){
@@ -223,7 +262,7 @@
     var title = "<b>이번 달 서버 비용</b>";
     box.innerHTML = title + "<div>불러오는 중...</div>";
     withIdToken(function(idToken){ return authedFetch(BUDGET_URL, idToken, {}); })
-      .then(function(b){ box.innerHTML = title + renderBudget(b); })
+      .then(showBudget)
       .catch(function(err){
         box.innerHTML = title + '<div class="sj-status">불러오지 못했어요: ' + escapeHtmlLocal(err && err.message ? err.message : err) + '</div>';
       });
