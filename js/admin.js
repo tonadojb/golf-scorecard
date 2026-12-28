@@ -11,6 +11,7 @@
   var GET_USER_VIOLATIONS_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminGetUserViolations";
   var GET_VIOLATION_PHOTO_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminGetViolationPhoto";
   var DELETE_VIOLATION_PHOTO_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminDeleteViolationPhoto";
+  var BUDGET_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminGetBudget";
   var SUB_STATS_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminGetSubscriptionStats";
   // 2026-09-26 추가: 관리자 무료 기간 부여 + 친구추천 이벤트 관리.
   var GRANT_FREE_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminGrantFreeSubscription";
@@ -195,6 +196,37 @@
       '<div class="sj-admin-stat-tile"><div class="sj-admin-stat-label">오프라인</div><div class="sj-admin-stat-value">' + stats.offlineUsers + '</div></div>' +
       '<div class="sj-admin-stat-tile"><div class="sj-admin-stat-label">총 스캔 건수</div><div class="sj-admin-stat-value">' + stats.totalScans + '</div></div>' +
       '<div class="sj-admin-stat-tile"><div class="sj-admin-stat-label">총 저장 건수</div><div class="sj-admin-stat-value">' + stats.totalSaves + '</div></div>';
+  }
+
+  /* 이번 달 서버 비용과 월 예산 (2026-12-28 사용자 요청). 금액은 Google 예산 알림으로 서버가 받아 둔 추정치다. */
+  function money(amount, currency){
+    try { return new Intl.NumberFormat("ko-KR", { style: "currency", currency: currency }).format(amount); }
+    catch(e){ return amount + " " + currency; }
+  }
+
+  function renderBudget(b){
+    if(!b.connected){ return "아직 금액을 받지 못했어요. Google Cloud에서 예산을 연결하면 몇 시간 뒤 나와요."; }
+    var over = b.budget > 0 && b.cost > b.budget;
+    var color = over ? "#b3261e" : "#2a78d6";
+    var width = Math.min(Math.max(b.percent || 0, 0), 100);
+    return '<div style="font-size:20px;font-weight:700;">' + escapeHtmlLocal(money(b.cost, b.currency)) +
+        ' <span style="font-size:14px;font-weight:400;">/ 예산 ' + escapeHtmlLocal(money(b.budget, b.currency)) + '</span></div>' +
+      (b.percent === null ? "" :
+        '<div style="height:8px;border-radius:4px;background:#e5e7eb;margin:8px 0;overflow:hidden;"><div style="height:100%;width:' + width + '%;background:' + color + ';"></div></div>' +
+        '<div' + (over ? ' style="color:#b3261e;font-weight:700;"' : "") + '>예산의 ' + Number(b.percent) + '%를 썼어요' + (over ? " (예산을 넘었어요)" : "") + '</div>') +
+      '<div style="font-size:12px;color:#666;margin-top:4px;">Google이 ' + escapeHtmlLocal(fmtTime(b.updatedAt)) + '에 알려 준 금액이에요. 몇 시간 늦을 수 있어요.</div>';
+  }
+
+  function loadBudget(){
+    var box = sj("sjAdminBudget");
+    if(!box) return;
+    var title = "<b>이번 달 서버 비용</b>";
+    box.innerHTML = title + "<div>불러오는 중...</div>";
+    withIdToken(function(idToken){ return authedFetch(BUDGET_URL, idToken, {}); })
+      .then(function(b){ box.innerHTML = title + renderBudget(b); })
+      .catch(function(err){
+        box.innerHTML = title + '<div class="sj-status">불러오지 못했어요: ' + escapeHtmlLocal(err && err.message ? err.message : err) + '</div>';
+      });
   }
 
   function renderUserList(users){
@@ -546,7 +578,7 @@
   function bindRefresh(){
     var btn = sj("sjAdminRefreshBtn");
     if(!btn) return;
-    btn.addEventListener("click", function(){ loadUsers(); loadSubscriptionStats(); });
+    btn.addEventListener("click", function(){ loadUsers(); loadSubscriptionStats(); loadBudget(); });
   }
 
   /* ---------------- 구독 현황 (2026-09-21 추가) ----------------
@@ -1279,6 +1311,7 @@
   }
 
   function onOpen(){
+    loadBudget();
     loadConfig();
     photoCheck();
     loadUsers();
