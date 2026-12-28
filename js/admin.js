@@ -535,7 +535,7 @@
   function bindPhotoCheck(){
     var toggle = sj("sjAdminPhotoCheckToggle");
     if(toggle) toggle.addEventListener("change", function(){
-      if(toggle.checked && !confirm("켜기 전에 개인정보처리방침을 먼저 고쳐 올려야 해요.\n\n공개된 처리방침에 '스코어카드를 찾지 못한 사진을 서버로 보내 Google Gemini로 확인한다'는 내용이 있나요? 아직 없다면 취소해 주세요.")){
+      if(toggle.checked && !confirm("켜기 전에 개인정보처리방침을 먼저 고쳐 올려야 해요.\n\n공개된 처리방침에 '스코어카드를 찾지 못한 사진을 서버로 보내 Google Gemini로 확인한다'는 내용이 있나요? 스토어 설명과 앱 설명서도 같이 고쳐야 해요. 아직이라면 취소해 주세요.")){
         toggle.checked = false;
         return;
       }
