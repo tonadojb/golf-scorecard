@@ -184,7 +184,7 @@
        요금제별로 한 줄씩 나오는 표 형태로 정리했다. 내용(문구/가격)은 그대로 두고
        레이아웃만 바꿨다. -->
   <div class="sj-site-footer-info" style="max-width:640px;margin:18px auto 0;padding:14px 16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;text-align:center;">
-    <div style="margin-bottom:2px;font-weight:700;color:#374151;" data-i18n="freeTrialBadge">🆓 최초 20회, 평생 무료로 체험</div>
+    <div style="margin-bottom:2px;font-weight:700;color:#374151;" data-i18n="freeTrialBadge">🆓 스캔 20회 + 직접 저장 20회 무료</div>
     <div style="margin-bottom:12px;font-size:11px;color:#9ca3af;" data-i18n="freeTrialNote">매달 초기화되지 않는 1회성 혜택입니다</div>
 
     <div style="display:inline-block;text-align:left;width:100%;max-width:300px;">
@@ -193,10 +193,13 @@
            applyLanguagePricing()이 언어(원화/달러)에 맞춰 채워준다 -- 자리표시용
            한글 텍스트는 JS 실행 전(또는 실패 시) 대비용 기본값이다. -->
       <div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid #f3f4f6;">
-        <span id="sjFooterPriceBasicLabel">베이직 · 월 6회 스캔 &amp; 저장</span><span id="sjFooterPriceBasicAmount" style="color:#374151;font-weight:600;white-space:nowrap;">월 1,100원</span>
+        <span id="sjFooterPriceBasicLabel">베이직 · 매달 스캔 6회 + 직접 저장 6회</span><span id="sjFooterPriceBasicAmount" style="color:#374151;font-weight:600;white-space:nowrap;">월 1,100원</span>
       </div>
       <div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;">
-        <span id="sjFooterPriceProLabel">프로 · 무제한 스캔 &amp; 저장</span><span id="sjFooterPriceProAmount" style="color:#374151;font-weight:600;white-space:nowrap;">월 1,900원</span>
+        <span id="sjFooterPriceProLabel">프로 · 매달 스캔 31회 + 직접 저장 31회 (모두 62회)</span><span id="sjFooterPriceProAmount" style="color:#374151;font-weight:600;white-space:nowrap;">월 1,900원</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;">
+        <span id="sjFooterPriceProMaxLabel">ProMax · 매달 스캔 120회 + 직접 저장 100회</span><span id="sjFooterPriceProMaxAmount" style="color:#374151;font-weight:600;white-space:nowrap;">월 2,800원</span>
       </div>
     </div>
 
@@ -316,17 +319,22 @@
 <input type="email" id="sjPaywallEmail" placeholder="이메일 (카드 등록/영수증에 필요)" data-i18n-placeholder="paywallEmailPlaceholder" style="padding:9px 10px;border:1px solid #d7d8ec;border-radius:8px;font-size:14px;box-sizing:border-box;">
 </div>
 <!-- 가격/이름 텍스트는 js/subscription.js의 applyLanguagePricing()이 언어+통화(원화/달러)에
-     맞춰 아래 id들에 직접 채워 넣습니다(비한국어는 달러 결제: 베이직 $0.9 / 프로 $1.7). -->
+     맞춰 아래 id들에 직접 채워 넣습니다(비한국어는 달러 결제: 베이직 $1 / 프로 $2 / ProMax $3). -->
 <div id="sjPaywallPlans" style="display:flex;flex-direction:column;gap:10px;margin:12px 0;">
 <div class="sj-paywall-plan" data-plan="basic" style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;">
 <div style="font-weight:700;font-size:15px;"><span id="sjPlanBasicName">베이직</span> · <span id="sjPlanBasicPrice">월 1,100원</span></div>
-<div id="sjPlanBasicFeature" style="font-size:13px;color:#666;margin:4px 0 10px;">매달 6회 스캔 &amp; 저장</div>
+<div id="sjPlanBasicFeature" style="font-size:13px;color:#666;margin:4px 0 10px;">매달 스캔 6회 + 직접 저장 6회</div>
 <button type="button" class="sj-primary sj-paywall-buy-btn" data-plan="basic" id="sjPlanBasicBtn" style="margin:0;">베이직 구독하기</button>
 </div>
 <div class="sj-paywall-plan" data-plan="pro" style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;">
 <div style="font-weight:700;font-size:15px;"><span id="sjPlanProName">프로</span> · <span id="sjPlanProPrice">월 1,900원</span></div>
-<div id="sjPlanProFeature" style="font-size:13px;color:#666;margin:4px 0 10px;">무제한 스캔 &amp; 저장</div>
+<div id="sjPlanProFeature" style="font-size:13px;color:#666;margin:4px 0 10px;">매달 스캔 31회 + 직접 저장 31회 (모두 62회)</div>
 <button type="button" class="sj-primary sj-paywall-buy-btn" data-plan="pro" id="sjPlanProBtn" style="margin:0;">프로 구독하기</button>
+</div>
+<div class="sj-paywall-plan" data-plan="promax" style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;">
+<div style="font-weight:700;font-size:15px;"><span id="sjPlanProMaxName">ProMax</span> · <span id="sjPlanProMaxPrice">월 2,800원</span></div>
+<div id="sjPlanProMaxFeature" style="font-size:13px;color:#666;margin:4px 0 10px;">매달 스캔 120회 + 직접 저장 100회</div>
+<button type="button" class="sj-primary sj-paywall-buy-btn" data-plan="promax" id="sjPlanProMaxBtn" style="margin:0;">ProMax 구독하기</button>
 </div>
 </div>
 <button type="button" class="sj-secondary" id="sjPaywallRestoreBtn" data-i18n="restoreBtn" style="display:none;">구매 복원</button>
@@ -495,6 +503,7 @@
 <select id="sjAdminCouponPlan">
 <option value="basic">베이직</option>
 <option value="pro">프로</option>
+<option value="promax">ProMax</option>
 </select>
 <input type="number" id="sjAdminCouponDays" class="sj-admin-coupon-days" min="1" max="3650" value="30"><span>일</span>
 <input type="number" id="sjAdminCouponQty" class="sj-admin-coupon-qty" min="1" max="50" value="1"><span>개 발급</span>
@@ -565,8 +574,8 @@
 
 <!-- 2026-09-26 추가: 무료 20회 + 베이직/프로 구독 안내가 사용설명서에 빠져있어서 추가. -->
 <div class="sj-manual-section">
-<div class="sj-manual-head"><span class="sj-manual-icon">💳</span><span class="sj-manual-title" data-i18n="manualSubTitle">스캔 이용권 (무료 · 베이직 · 프로)</span></div>
-<p class="sj-manual-desc" data-i18n-html="manualSubDesc">로그인 계정당 평생 <b>20회</b>까지 사진 스캔을 무료로 쓸 수 있어요. 다 쓰면 <b>베이직</b>(매달 6회 스캔) 또는 <b>프로</b>(무제한 스캔) 중 골라 구독할 수 있어요. 결제 방식은 이용 기기마다 달라요: <b>iOS 앱</b>은 App Store 결제(카드·통신사 결제 등 애플이 지원하는 수단, 최근 네이버페이도 Apple 계정에 등록 가능), <b>Android 앱</b>은 Google Play 결제(카드·카카오페이·네이버페이 등 선택 가능), <b>PC·웹</b>은 카드·카카오페이·네이버페이로 결제해요. 구독 안내 창에서 <b>구매 복원</b>·<b>구독 해지</b>도 언제든 가능해요.</p>
+<div class="sj-manual-head"><span class="sj-manual-icon">💳</span><span class="sj-manual-title" data-i18n="manualSubTitle">요금제 (무료 · 베이직 · 프로 · ProMax)</span></div>
+<p class="sj-manual-desc" data-i18n-html="manualSubDesc">로그인 계정마다 처음 한 번 <b>사진 스캔 20회</b>와 <b>직접 저장 20회</b>를 무료로 쓸 수 있어요. 직접 저장은 손으로 넣은 라운드를 새로 저장할 때 1회를 쓰고, 고쳐서 다시 저장하거나 스캔한 라운드를 저장할 때는 세지 않아요. 라운드를 지워도 쓴 횟수는 돌아오지 않아요. 다 쓰면 <b>베이직</b>(월 1,100원, 해외 1달러: 매달 스캔 6회 + 직접 저장 6회), <b>프로</b>(월 1,900원, 해외 2달러: 매달 스캔 31회 + 직접 저장 31회, 모두 62회), <b>ProMax</b>(월 2,800원, 해외 3달러: 매달 스캔 120회 + 직접 저장 100회) 중 하나를 구독할 수 있어요. 구독하면 이번 달 횟수를 먼저 쓰고, 남은 무료 횟수는 그 뒤에 이어서 써요. 저장한 라운드를 보고 고치는 것은 언제나 무료예요. 결제 방식은 이용 기기마다 달라요: <b>iOS 앱</b>은 App Store 결제(카드·통신사 결제 등 애플이 지원하는 수단, 최근 네이버페이도 Apple 계정에 등록 가능), <b>Android 앱</b>은 Google Play 결제(카드·카카오페이·네이버페이 등 선택 가능), <b>PC·웹</b>은 카드·카카오페이·네이버페이로 결제해요. 결제 시점부터 <b>30일간</b> 서비스가 제공되고, 이후 <b>결제일 기준 30일마다</b> 자동으로 갱신(재결제)돼요. 구독 안내 창에서 <b>구매 복원</b>·<b>구독 해지</b>도 언제든 가능해요.</p>
 </div>
 
 <div class="sj-manual-section">
@@ -630,7 +639,7 @@
 <!-- 아래 js/*.js 의 ?v=... 은 캐시 무효화용 버전 문자열입니다. GitHub Pages/브라우저가
      이 파일들을 한동안 캐시하기 때문에, js 파일을 수정해서 push할 때마다 이 버전 값을
      바꿔줘야 사용자 브라우저가 새 코드를 즉시 받아갑니다 (예: 현재값 뒤에 a->b->c 처럼 알파벳만 하나씩 올려주면 됩니다). -->
-<script src="js/i18n.js?v=20261225a" defer></script>
+<script src="js/i18n.js?v=20261228a" defer></script>
 <script src="js/state.js?v=20260926a" defer></script>
 <script src="js/render-setup.js?v=20260823f" defer></script>
 <script src="js/render-play.js?v=20260823f" defer></script>
@@ -654,11 +663,11 @@
      js/subscription.js가 이 전역(window.PortOne)을 호출한다. -->
 <script src="https://cdn.portone.io/v2/browser-sdk.js" defer></script>
 <script type="module" src="js/auth.js?v=20260926e"></script>
-<script src="js/subscription.js?v=20261225a" defer></script>
-<script src="js/ocr.js?v=20260823f" defer></script>
-<script src="js/cloud-save.js?v=20260926a" defer></script>
+<script src="js/subscription.js?v=20261228a" defer></script>
+<script src="js/ocr.js?v=20261228a" defer></script>
+<script src="js/cloud-save.js?v=20261228a" defer></script>
 <script src="js/cloud-load.js?v=20260926d" defer></script>
-<script src="js/admin.js?v=20260926f" defer></script>
+<script src="js/admin.js?v=20261228a" defer></script>
 
 </body>
 </html>

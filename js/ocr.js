@@ -286,6 +286,8 @@
                 for(var i=0; i<state.teams.length; i++){ if(state.teams[i].id === job.teamId){ teamIdx = i; break; } }
                 if(teamIdx !== -1 && window.__golfScorecardAPI){
                   window.__golfScorecardAPI.hydrateFromOCR(data, teamIdx);
+                  state.teams[teamIdx].fromScan = true; // 스캔한 팀은 저장할 때 직접 저장 횟수를 쓰지 않는다 (cloud-save.js)
+                  save();
                 }
                 lastOcrUsed = true;
               })
