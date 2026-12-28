@@ -1,36 +1,42 @@
 (function(){
   function sj(id){ return document.getElementById(id); }
-  var ANALYZE_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/analyzeScorecard";
-  var lastOcrUsed = false;
+  var USE_SCAN_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/useScan";
 
-  /* Cache of the last-uploaded photo per team (teamId -> base64), kept for
-     the page session so "선택 재검토" can resend the same photo without
-     asking the user to re-upload. Not persisted anywhere -- lost on
-     page reload, since photos aren't stored server-side. */
-  var teamPhotoCache = {};
-
-  function fileToBase64(file){
-    return new Promise(function(resolve, reject){
-      var reader = new FileReader();
-      reader.onload = function(){ resolve(reader.result.split(",")[1]); };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
+  /* 사진은 js/scan-local.js 가 기기 안에서 읽는다. 서버에는 횟수만 묻고 센다(사진은 보내지 않는다). */
+  function useScan(user, commit){
+    return user.getIdToken().then(function(idToken){
+      return fetch(USE_SCAN_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+        body: JSON.stringify({ commit: commit })
+      });
+    }).then(function(res){ return res.json(); }).then(function(data){
+      if(data && data.blocked && window.__sjAuth){ window.__sjAuth.handleBlocked(data.error); }
+      if(data && data.quotaExceeded && window.__sjSubscription){ window.__sjSubscription.openPaywall(data.error); }
+      if(data && data.error){ throw new Error(data.error); }
     });
   }
 
-  /* Same "self first, then the rest in table order" convention
-     analyzeScorecard's response always follows -- reused here so a
-     re-review response's players[] can be matched back to the same
-     team.players/scores index positions as the original analysis. */
-  function reorderPlayers(players){
-    players = players || [];
-    var selfPlayer = null;
-    for(var i=0; i<players.length; i++){ if(players[i].isSelf){ selfPlayer = players[i]; break; } }
-    if(!selfPlayer) selfPlayer = players[0];
-    var ordered = selfPlayer ? [selfPlayer] : [];
-    for(var j=0; j<players.length; j++){ if(players[j] !== selfPlayer) ordered.push(players[j]); }
-    return ordered.slice(0, 4);
+  /* 읽은 점수를 팀에 넣고, 읽지 못한 칸 수를 돌려준다. 이름은 읽지 않으므로 적어 둔 이름을 그대로 둔다. */
+  function applyScan(scan, teamId){
+    var idx = state.teams.findIndex(function(tm){ return tm.id === teamId; });
+    if(idx === -1) return 0;
+    var team = state.teams[idx], missing = 0;
+    scan.players.slice(0, 4).forEach(function(p, pi){
+      team.scores[pi] = [];
+      team.entered[pi] = [];
+      p.holeScores.forEach(function(v){ if(v === null) missing++; });
+    });
+    window.__golfScorecardAPI.hydrateFromOCR(scan, idx);
+    team.fromScan = true; // 스캔한 팀은 저장할 때 직접 저장 횟수를 쓰지 않는다 (cloud-save.js)
+    normalize();
+    save();
+    renderAll();
+    return missing;
   }
+  var lastOcrUsed = false;
+
+  var scannedTeams = {}; // 이번에 스캔한 팀 번호 (My 고르기 목록에 쓴다)
 
   function teamRowHtml(team){
     var removeBtn = (state.teams.length > 1)
@@ -94,7 +100,7 @@
     var section = sj("sjOcrReviewSection");
     var list = sj("sjOcrReviewList");
     if(!section || !list) return;
-    var teamIds = Object.keys(teamPhotoCache).map(function(k){ return parseInt(k, 10); })
+    var teamIds = Object.keys(scannedTeams).map(function(k){ return parseInt(k, 10); })
       .filter(function(id){ return state.teams.some(function(tm){ return tm.id === id; }); });
     if(!teamIds.length){
       section.style.display = "none";
@@ -114,7 +120,6 @@
             '<span>My</span>' +
           '</label>' +
           '<label class="sj-ocr-review-label">' +
-            '<input type="checkbox" class="sj-ocr-review-player" data-team-id="'+teamId+'" data-player-idx="'+pi+'">' +
             '<span>' + escapeHtml(name) + ' — ' + stat.total + ' (' + signedLabel(stat.toPar) + ')</span>' +
           '</label>' +
         '</div>';
@@ -184,7 +189,7 @@
       for(var i=0; i<state.teams.length; i++){ if(state.teams[i].id === id){ idx = i; break; } }
       if(idx === -1) return;
       state.teams.splice(idx, 1);
-      delete teamPhotoCache[id];
+      delete scannedTeams[id];
       if(typeof save === "function") save();
       if(typeof renderSetup === "function") renderSetup();
       var row = container.querySelector('.sj-ocr-team-row[data-team-id="'+id+'"]');
@@ -251,186 +256,42 @@
 
       btn.disabled = true;
       status.className = "sj-status";
-      var total = jobs.length;
-      var done = 0;
-      var failures = [];
-      status.textContent = "인식 중입니다 (0/" + total + ")... (팀당 최대 60초 소요될 수 있어요)";
+      var done = 0, missing = 0, failures = [];
+      function progress(){ status.textContent = t("scanWorking", done, jobs.length); }
+      progress();
 
-      currentUser.getIdToken().then(function(idToken){
-        var chain = Promise.resolve();
-        jobs.forEach(function(job){
-          chain = chain.then(function(){
-            return fileToBase64(job.file).then(function(base64){
-              teamPhotoCache[job.teamId] = base64;
-              return fetch(ANALYZE_URL, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
-                body: JSON.stringify({ imageBase64: base64 })
-              });
-            }).then(function(res){ return res.json(); })
-              .then(function(data){
-                if(data && data.blocked){
-                  if(window.__sjAuth && window.__sjAuth.handleBlocked){ window.__sjAuth.handleBlocked(data.error); }
-                  throw new Error(data.error || "접속이 제한되었습니다.");
-                }
-                if(data && data.quotaExceeded){
-                  if(window.__sjSubscription){ window.__sjSubscription.openPaywall(data.error); }
-                  throw new Error(data.error || "무료 스캔 횟수를 모두 사용했습니다. 구독이 필요합니다.");
-                }
-                if(data && data.notScorecard){
-                  alert(data.error || "스코어카드로 인식되지 않는 이미지입니다. 스코어카드 사진을 다시 올려주세요.");
-                  throw new Error(data.error || "스코어카드가 아닙니다.");
-                }
-                if(data && data.error){ throw new Error(data.error); }
-                var teamIdx = -1;
-                for(var i=0; i<state.teams.length; i++){ if(state.teams[i].id === job.teamId){ teamIdx = i; break; } }
-                if(teamIdx !== -1 && window.__golfScorecardAPI){
-                  window.__golfScorecardAPI.hydrateFromOCR(data, teamIdx);
-                  state.teams[teamIdx].fromScan = true; // 스캔한 팀은 저장할 때 직접 저장 횟수를 쓰지 않는다 (cloud-save.js)
-                  save();
-                }
-                lastOcrUsed = true;
-              })
-              .catch(function(e){
-                var teamObj = state.teams.filter(function(tm){ return tm.id === job.teamId; })[0];
-                failures.push((teamObj ? teamObj.name : ("팀 " + job.teamId)) + ": " + (e && e.message ? e.message : e));
-              })
-              .then(function(){
-                done++;
-                status.textContent = "인식 중입니다 (" + done + "/" + total + ")...";
-              });
-          });
+      jobs.reduce(function(chain, job){
+        return chain.then(function(){
+          return useScan(currentUser, false).then(function(){
+            return window.__sjScanLocal(job.file);
+          }).then(function(scan){
+            if(!scan.isScorecard) throw new Error(t("scanNotCard"));
+            missing += applyScan(scan, job.teamId);
+            scannedTeams[job.teamId] = true;
+            lastOcrUsed = true;
+            return useScan(currentUser, true).catch(function(e){ console.error("스캔 횟수 반영 실패", e); });
+          }).catch(function(e){
+            var teamObj = state.teams.filter(function(tm){ return tm.id === job.teamId; })[0];
+            failures.push((teamObj ? teamObj.name : job.teamId) + ": " + (e && e.message ? e.message : e));
+          }).then(function(){ done++; progress(); });
         });
-        return chain;
-      }).then(function(){
+      }, Promise.resolve()).then(function(){
         btn.disabled = false;
         renderOcrReviewSection();
-        if(failures.length){
-          status.className = "sj-status error";
-          status.textContent = "일부 인식 실패: " + failures.join(" / ");
-        } else {
-          status.className = "sj-status";
-          status.textContent = "인식 완료! 화면에서 내용을 확인하고, 이상한 선수가 있으면 아래에서 선택 후 재검토해주세요.";
-        }
+        if(window.__sjSubscription){ window.__sjSubscription.refreshBanner(); }
+        if(failures.length) status.className = "sj-status error";
+        status.textContent = failures.length ? failures.join(" / ") : t("scanDone", missing);
       });
     });
   }
 
-  function bindReviewBtn(){
-    var btn = sj("sjOcrReviewBtn");
-    if(!btn) return;
-    btn.addEventListener("click", function(){
-      var status = sj("sjOcrReviewStatus");
-      var currentUser = window.__sjAuth && window.__sjAuth.getCurrentUser();
-      if(!currentUser){
-        status.className = "sj-status error";
-        status.textContent = "먼저 로그인해주세요.";
-        return;
-      }
-      var checked = Array.prototype.slice.call(document.querySelectorAll(".sj-ocr-review-player:checked"));
-      if(!checked.length){
-        status.className = "sj-status error";
-        status.textContent = "재검토할 선수를 선택해주세요.";
-        return;
-      }
-      var byTeam = {};
-      checked.forEach(function(cb){
-        var teamId = parseInt(cb.dataset.teamId, 10);
-        var pi = parseInt(cb.dataset.playerIdx, 10);
-        if(!byTeam[teamId]) byTeam[teamId] = [];
-        byTeam[teamId].push(pi);
-      });
-      var teamIds = Object.keys(byTeam);
-
-      btn.disabled = true;
-      status.className = "sj-status";
-      var total = teamIds.length;
-      var done = 0;
-      var hadError = false;
-      status.textContent = "재검토 중입니다 (0/" + total + ")...";
-
-      currentUser.getIdToken().then(function(idToken){
-        var chain = Promise.resolve();
-        teamIds.forEach(function(teamIdStr){
-          var teamId = parseInt(teamIdStr, 10);
-          var indices = byTeam[teamId];
-          chain = chain.then(function(){
-            var base64 = teamPhotoCache[teamId];
-            var team = state.teams.filter(function(tm){ return tm.id === teamId; })[0];
-            if(!base64 || !team){
-              hadError = true;
-              status.className = "sj-status error";
-              status.textContent = "원본 사진이 없어 재검토할 수 없습니다. 다시 업로드 후 인식해주세요.";
-              done++;
-              return;
-            }
-            var focusNames = indices.map(function(pi){ return team.players[pi]; }).filter(Boolean);
-            return fetch(ANALYZE_URL, {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
-              body: JSON.stringify({ imageBase64: base64, focusPlayers: focusNames })
-            }).then(function(res){ return res.json(); })
-              .then(function(data){
-                if(data && data.blocked){
-                  if(window.__sjAuth && window.__sjAuth.handleBlocked){ window.__sjAuth.handleBlocked(data.error); }
-                  throw new Error(data.error || "접속이 제한되었습니다.");
-                }
-                if(data && data.quotaExceeded){
-                  if(window.__sjSubscription){ window.__sjSubscription.openPaywall(data.error); }
-                  throw new Error(data.error || "무료 스캔 횟수를 모두 사용했습니다. 구독이 필요합니다.");
-                }
-                if(data && data.error){ throw new Error(data.error); }
-                var ordered = reorderPlayers(data.players);
-                indices.forEach(function(pi){
-                  var p = ordered[pi];
-                  if(p && p.holeScores && p.holeScores.length){
-                    var arr = team.scores[pi] || [];
-                    var ent = team.entered[pi] || [];
-                    for(var hi=0; hi<p.holeScores.length && hi<state.holeCount; hi++){
-                      arr[hi] = p.holeScores[hi];
-                      ent[hi] = true;
-                    }
-                    team.scores[pi] = arr;
-                    team.entered[pi] = ent;
-                  }
-                });
-                if(typeof save === "function") save();
-                if(typeof renderAll === "function") renderAll();
-              })
-              .catch(function(e){
-                hadError = true;
-                status.className = "sj-status error";
-                status.textContent = "재검토 실패(" + team.name + "): " + (e && e.message ? e.message : e);
-              })
-              .then(function(){
-                done++;
-                if(!hadError){ status.textContent = "재검토 중입니다 (" + done + "/" + total + ")..."; }
-              });
-          });
-        });
-        return chain;
-      }).then(function(){
-        btn.disabled = false;
-        if(!hadError){
-          status.className = "sj-status";
-          status.textContent = "재검토 완료! 결과를 확인해주세요.";
-        }
-        renderOcrReviewSection();
-      });
-    });
-  }
-
-  /* "재검토 Pass" -- lets the user close the modal right after recognition
-     without running a re-review, since the OCR results are already applied
-     to the live scorecard the moment "인식 시작" finishes (see bindAnalyze
-     below); this button is purely a "I'm satisfied, close this" affordance. */
+  /* 읽은 점수는 이미 화면에 들어가 있으므로 창만 닫는다. */
   function bindSkipReviewBtn(){
     var btn = sj("sjOcrSkipReviewBtn");
     if(!btn) return;
     btn.addEventListener("click", function(){
       var modal = sj("sjOcrModal");
       if(modal) modal.classList.remove("open");
-      if(typeof toast === "function"){ toast("저장되었습니다"); }
     });
   }
 
@@ -438,7 +299,6 @@
   bindOcrReviewListEvents();
   bindOcrAddTeam();
   bindAnalyze();
-  bindReviewBtn();
   bindSkipReviewBtn();
 
   window.__sjOcr = {

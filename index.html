@@ -6,7 +6,7 @@
 <title>Tonado_GolfScoreCard</title>
 <link rel="icon" href="favicon.ico?v=4">
 <link rel="apple-touch-icon" href="images/app-icon.png?v=3">
-<!-- 웹 서비스 중지 안내 (2026-12-28). 웹 앱 원본은 _index_web.html, 다시 여는 방법은 WEB_REOPEN.md 참고. -->
+<!-- 첫 화면 (2026-12-28). 관리자가 웹을 켜 두면 web.html 을 띄우고, 꺼 두면 중지 안내를 보여 준다. WEB_REOPEN.md 참고. -->
 <style>
   body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
     background:#f4f5fb;color:#232336;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;}
@@ -17,6 +17,7 @@
   .langs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:26px 0 0;}
   .langs button{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border:1px solid #d7d8ec;border-radius:10px;background:#fff;color:#232336;cursor:pointer;}
   .langs button[aria-pressed="true"]{background:#4338ca;border-color:#4338ca;color:#fff;}
+  .wait main,.wait footer{visibility:hidden;}
   footer{padding:0 24px 32px;text-align:center;font-size:12px;line-height:1.8;color:#6b6f8a;}
   footer a{color:#4338ca;display:inline-block;padding:6px;}
 </style>
@@ -24,6 +25,23 @@
 <body>
 <!-- 새 앱의 카카오·네이버 로그인이 이 주소를 거친다. 웹을 닫아도 반드시 남겨 둔다. -->
 <script src="js/app-login.js?v=20261225a"></script>
+<script>
+(function(){
+  if(document.getElementById("sjAppLogin")) return; // 앱 로그인을 잇는 중이면 켬/끔과 상관없이 그대로 둔다
+  var root = document.documentElement;
+  root.classList.add("wait");
+  var stop = new AbortController();
+  var timer = setTimeout(function(){ stop.abort(); }, 8000);
+  fetch("https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/getWebStatus", { signal: stop.signal }).then(function(r){ return r.json(); }).then(function(s){
+    if(s.open !== true) throw 0;
+    return fetch("web.html", { cache: "no-cache", signal: stop.signal });
+  }).then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(html){
+    clearTimeout(timer);
+    window.__sjWebOpen = true;
+    document.open(); document.write(html); document.close();
+  }).catch(function(){ clearTimeout(timer); root.classList.remove("wait"); });
+})();
+</script>
 <main>
   <img src="images/app-icon.png?v=5" alt="Tonado_GolfScoreCard">
   <h1 id="title">웹 서비스는 중지했어요.<br>앱으로 만나요!</h1>

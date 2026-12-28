@@ -43,7 +43,15 @@
 <button class="sj-close" data-close>×</button>
 </div>
 <div class="sj-admin-global-card">
-<label class="sj-admin-toggle-row"><input type="checkbox" id="sjAdminGlobalBlockToggle"> <span data-i18n="adminGlobalToggleLabel">관리자 제외 전체 접속금지</span></label>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+<strong>🌐 웹 서비스 <span id="sjWebState">확인 중…</span></strong>
+<button type="button" id="sjWebToggle" class="sj-primary" style="margin:0;width:auto;min-width:96px;" disabled>…</button>
+</div>
+<p style="font-size:12px;color:#666;margin:8px 0 0;">끄면 golfscore.skyjang.com 에 중지 안내가 나와요. 앱, 앱 로그인, 약관과 개인정보처리방침은 그대로예요.</p>
+<div class="sj-status" id="sjWebStatus"></div>
+</div>
+<div class="sj-admin-global-card">
+<label class="sj-admin-toggle-row"><input type="checkbox" id="sjAdminGlobalBlockToggle"> <span data-i18n="adminGlobalToggleLabel">관리자 제외 전체 접속금지 (앱도 함께 막혀요)</span></label>
 <label data-i18n="adminBlockMsgLabel">접속금지 시 표시할 안내 메시지 (비워두면 "점검중입니다." 표시)</label>
 <textarea id="sjAdminBlockMessage" rows="2" placeholder="점검중입니다." data-i18n-placeholder="adminBlockMsgPlaceholder"></textarea>
 <label data-i18n="adminMaxViolationsLabel">스코어카드 아닌 사진 업로드 시 자동 접속금지되는 경고 누적 횟수 (1~20)</label>
@@ -139,10 +147,12 @@ document.querySelectorAll("[data-close]").forEach(function(b){
 });
 document.getElementById("sjAdminFab").addEventListener("click", function(){
   window.__sjAdmin.onOpen();
+  window.__sjWebSwitch.load();
   document.getElementById("sjAdminModal").classList.add("open");
 });
 </script>
 <script type="module" src="js/auth.js?v=20260926e"></script>
 <script src="js/admin.js?v=20261228a" defer></script>
+<script src="js/web-switch.js?v=20261228a"></script>
 </body>
 </html>

@@ -1,16 +1,23 @@
-# 웹 버전 중지와 다시 열기
+# 웹 서비스 켜기와 끄기
 
-2026-12-28 JB 님 요청으로 웹 버전을 중지했다. 앱만 쓴다. 회원과 라운드 데이터는 지우지 않았다.
+2026-12-28 JB 님 요청으로, 관리자가 언제든 웹을 켜고 끌 수 있게 했다. 파일을 다시 올릴 필요가 없다.
 
-## 지금 상태
-- `index.html`: 중지 안내(4개 언어). 앱의 카카오·네이버 로그인(`js/app-login.js`)이 이 주소를 거치므로 그 줄은 지우지 않는다.
-- `_index_web.html`: 웹 앱 원본. 저장소에만 있고 게시되지 않는다.
-- `admin.html`: 관리자 화면(회원, 쿠폰, 이벤트). Google 관리자 계정으로만 쓸 수 있다.
-- `privacy.html`, `terms.html`, `refund.html`: 그대로 둔다. 스토어와 앱이 쓴다.
-- `_config.yml`: 예전 `_bkup` 페이지가 게시되지 않게 한다.
-- 서버: `server/functions/webService.js` 의 `WEB_OPEN = false` 가 웹 스캔(Gemini)과 웹 새 결제를 막는다.
+## 켜고 끄는 법
+`admin.html` 에 Google 관리자 계정으로 로그인하고 관리자 창 맨 위 "웹 서비스" 의 켜기/끄기를 누른다. 새로 여는 사람에게는 바로, 쓰던 사람에게는 화면으로 돌아올 때 적용된다. 서버도 최대 5초 안에 웹 회원의 요청을 막거나 연다.
+- 꺼도 그대로인 것: 앱, 앱의 카카오·네이버 로그인 연결, `privacy.html`, `terms.html`, `refund.html`, `admin.html`
+- "전체 접속금지" 는 앱까지 막는 다른 스위치다. 웹만 닫을 때 쓰지 않는다.
 
-## 다시 열기
-1. `_index_web.html` 을 `index.html` 로 덮어쓴다. 2026-12-28 새 요금제(ProMax 포함)까지 들어간 화면이다. 요금과 문구가 앱과 같은지 다시 확인한다.
-2. 서버 `webService.js` 를 `WEB_OPEN = true` 로 바꾸고 `analyzeScorecard`, `webBillingSubscribe` 두 함수만 배포한다.
-3. 이 저장소 main 에 올릴 때 커밋 메시지에 `[skip ci]` 를 넣는다(옛 앱 빌드 방지).
+## 구조
+- `index.html`: 서버 `getWebStatus` 를 묻는다. 켜져 있으면 `web.html` 을 첫 주소에 띄우고, 꺼져 있거나 확인하지 못하면 중지 안내를 보여 준다. 앱 로그인이 이 주소를 거치므로 `js/app-login.js` 줄은 지우지 않는다.
+- `web.html`: 웹 앱. 카카오·네이버에 등록된 주소가 첫 주소(`/`)뿐이라 직접 열면 첫 주소로 보낸다.
+- `js/web-switch.js`: 관리자 화면의 스위치. 서버 `adminSetWebService` 가 관리자인지 확인한다.
+- 서버 `webState.js`: 상태는 Firestore `admin/webService`. 문서가 없거나 읽지 못하면 꺼짐이다. 앱 요청에는 Origin 이 없어서 웹 회원만 막힌다.
+
+## 사진 스캔
+브라우저 안에서만 읽는다(`js/scan-local.js`, `js/scan-worker.js`, `js/golf_web.wasm`). 사진은 어디로도 보내지 않고, 서버 `useScan` 으로 횟수만 센다. 점수와 파만 읽는다. 예전 서버 스캔(`analyzeScorecard`, Gemini)은 켜도 멈춘 채다.
+`golf_web.wasm` 은 앱의 golf-core 를 `cargo build --release --target wasm32-unknown-unknown` 으로 만든 것이다. 소스는 JB PC 의 `C:\JB_MIR\data\golf_webscan\web`.
+
+## 웹 결제
+켜도 막혀 있다. 열려면 서버 `webService.js` 의 `STOPPED` 를 쓰는 `webBillingSubscribe` 의 멈춤을 풀고, `web.html` 의 결제 숨김 style 과 `paywallWebClosed` 문구를 빼고, 포트원 SDK 를 다시 넣는다.
+
+이 저장소 main 에 올릴 때 커밋 메시지에 `[skip ci]` 를 넣는다(옛 앱 빌드 방지).
