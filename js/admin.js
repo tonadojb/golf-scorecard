@@ -12,6 +12,7 @@
   var GET_VIOLATION_PHOTO_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminGetViolationPhoto";
   var DELETE_VIOLATION_PHOTO_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminDeleteViolationPhoto";
   var BUDGET_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminGetBudget";
+  var BACKUP_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminBackup";
   var SUB_STATS_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminGetSubscriptionStats";
   // 2026-09-26 추가: 관리자 무료 기간 부여 + 친구추천 이벤트 관리.
   var GRANT_FREE_URL = "https://asia-northeast3-skyjang-golfscore.cloudfunctions.net/adminGrantFreeSubscription";
@@ -265,6 +266,76 @@
       .then(showBudget)
       .catch(function(err){
         box.innerHTML = title + '<div class="sj-status">불러오지 못했어요: ' + escapeHtmlLocal(err && err.message ? err.message : err) + '</div>';
+      });
+  }
+
+  /* 회원 자료 백업 (2026-12-29 사용자 요청). 보관 일수를 바꾸고, 지금 백업하고, 자료가 갑자기 줄었을 때 확인한다. */
+  var BACKUP_REASONS = { first: "처음 백업", payment: "결제 갱신", signup: "신규 가입", withdraw: "회원 탈퇴", daily: "하루 한 번", gap: "빠진 기록 채우기", manual: "직접 실행" };
+
+  function renderBackup(b){
+    var last = b.last;
+    var kb = last ? Math.max(1, Math.round(last.bytes / 1024)) : 0;
+    return (last ?
+        '<div style="font-size:18px;font-weight:700;">마지막 정상 백업 ' + escapeHtmlLocal(fmtTime(new Date(last.atMs).toISOString())) + '</div>' +
+        '<div>회원 ' + Number(last.members) + '명, 라운드 ' + Number(last.rounds) + '개, 친구 ' + Number(last.friends) + '명, 결제 ' + Number(last.payments) + '건 · ' +
+          escapeHtmlLocal(BACKUP_REASONS[last.reason] || "백업") + ' · ' + kb.toLocaleString() + 'KB</div>' :
+        '<div>아직 백업이 없어요. 매시간 5분에 확인해서 만들어요.</div>') +
+      '<div>보관 중인 백업 ' + Number(b.copies) + '개 · 백업에 아직 안 들어간 실시간 기록 ' + Number(b.pendingPieces) + '개</div>' +
+      (b.checkedMs ? '<div style="font-size:12px;color:#666;">마지막 확인 ' + escapeHtmlLocal(fmtTime(new Date(b.checkedMs).toISOString())) + '</div>' : "") +
+      (b.failure ? '<div style="color:#b3261e;font-weight:700;">최근 백업이 실패했어요. 이전 백업과 실시간 기록은 그대로 있고, 다음 시간에 다시 해요. (' + escapeHtmlLocal(b.failure) + ')</div>' : "") +
+      (b.hold ? '<div style="color:#b3261e;font-weight:700;margin-top:6px;">자료가 갑자기 많이 줄어서 이전 백업을 지우지 않고 있어요. 일부러 지운 것이 맞을 때만 눌러 주세요.</div>' +
+        '<button type="button" id="sjAdminBackupConfirm" style="padding:6px 14px;margin-top:4px;">일부러 지운 것이 맞아요</button>' : "") +
+      '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;">' +
+        '<label for="sjAdminBackupDays">이전 백업과 실시간 기록 보관</label>' +
+        '<input id="sjAdminBackupDays" type="number" min="0" max="' + Number(b.maxKeepDays) + '" step="1" inputmode="numeric" style="width:70px;padding:6px;" value="' + Number(b.keepDays) + '"><span>일</span>' +
+        '<button type="button" id="sjAdminBackupSave" style="padding:6px 14px;">저장</button>' +
+        '<button type="button" id="sjAdminBackupRun" style="padding:6px 14px;">지금 백업</button></div>' +
+      '<div style="font-size:12px;color:#666;">줄이면 다음 백업이 정상으로 끝난 뒤 넘친 것을 지워요. 0일이면 가장 새 백업 하나만 남아서, 잘못 지운 자료를 되돌릴 수 없어요.</div>' +
+      '<div class="sj-status" id="sjAdminBackupStatus"></div>';
+  }
+
+  function showBackup(b){
+    sj("sjAdminBackup").innerHTML = "<b>회원 자료 백업</b>" + renderBackup(b);
+    sj("sjAdminBackupSave").addEventListener("click", function(){
+      var text = sj("sjAdminBackupDays").value.trim();
+      var days = Number(text);
+      if(!text || !Number.isInteger(days) || days < 0 || days > b.maxKeepDays){
+        sj("sjAdminBackupStatus").className = "sj-status error";
+        sj("sjAdminBackupStatus").textContent = "0부터 " + b.maxKeepDays + "까지의 숫자로 적어 주세요.";
+        return;
+      }
+      if(days === 0 && !confirm("0일로 하면 가장 새 백업 하나만 남아요. 잘못 지운 자료를 되돌릴 수 없어요. 그래도 바꿀까요?")) return;
+      sendBackup({ keepDays: days }, "저장했어요.");
+    });
+    sj("sjAdminBackupRun").addEventListener("click", function(){ sendBackup({ run: true }, "백업했어요. 파일을 다시 읽어 정상인 것도 확인했어요."); });
+    if(sj("sjAdminBackupConfirm")) sj("sjAdminBackupConfirm").addEventListener("click", function(){
+      if(confirm("다음 백업부터 이전 백업을 다시 지우기 시작해요. 계속할까요?")) sendBackup({ confirm: true }, "확인했어요.");
+    });
+  }
+
+  function sendBackup(body, done){
+    var status = sj("sjAdminBackupStatus");
+    var buttons = sj("sjAdminBackup").querySelectorAll("button");
+    buttons.forEach(function(x){ x.disabled = true; });
+    status.className = "sj-status";
+    status.textContent = "처리 중...";
+    withIdToken(function(idToken){ return authedFetch(BACKUP_URL, idToken, body); })
+      .then(function(b){ showBackup(b); sj("sjAdminBackupStatus").textContent = done; })
+      .catch(function(e){
+        buttons.forEach(function(x){ x.disabled = false; });
+        status.className = "sj-status error";
+        status.textContent = "실패: " + (e && e.message ? e.message : e);
+      });
+  }
+
+  function loadBackup(){
+    var box = sj("sjAdminBackup");
+    if(!box) return;
+    box.innerHTML = "<b>회원 자료 백업</b><div>불러오는 중...</div>";
+    withIdToken(function(idToken){ return authedFetch(BACKUP_URL, idToken, {}); })
+      .then(showBackup)
+      .catch(function(err){
+        box.innerHTML = '<b>회원 자료 백업</b><div class="sj-status">불러오지 못했어요: ' + escapeHtmlLocal(err && err.message ? err.message : err) + '</div>';
       });
   }
 
@@ -617,7 +688,7 @@
   function bindRefresh(){
     var btn = sj("sjAdminRefreshBtn");
     if(!btn) return;
-    btn.addEventListener("click", function(){ loadUsers(); loadSubscriptionStats(); loadBudget(); });
+    btn.addEventListener("click", function(){ loadUsers(); loadSubscriptionStats(); loadBudget(); loadBackup(); });
   }
 
   /* ---------------- 구독 현황 (2026-09-21 추가) ----------------
@@ -1351,6 +1422,7 @@
 
   function onOpen(){
     loadBudget();
+    loadBackup();
     loadConfig();
     photoCheck();
     loadUsers();
