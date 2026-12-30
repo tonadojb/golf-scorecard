@@ -63,9 +63,9 @@
      반드시 정확히 같아야 합니다(실제 청구는 서버가 계산하며, 여기 값은 화면
      표시용입니다). */
   var PLAN_PRICES = {
-    basic: { krw: 1100, usd: 1 },
-    pro:   { krw: 1900, usd: 2 },
-    promax: { krw: 2800, usd: 3 }
+    basic: { krw: 2100, usd: 2 },
+    pro:   { krw: 3800, usd: 3.5 },
+    promax: { krw: 5900, usd: 5.99 }
   };
 
   function currentCurrency(){
