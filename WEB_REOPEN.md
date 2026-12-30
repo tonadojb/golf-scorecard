@@ -21,3 +21,8 @@
 켜도 막혀 있다. 열려면 서버 `webService.js` 의 `STOPPED` 를 쓰는 `webBillingSubscribe` 의 멈춤을 풀고, `web.html` 의 결제 숨김 style 과 `paywallWebClosed` 문구를 빼고, 포트원 SDK 를 다시 넣는다.
 
 이 저장소 main 에 올릴 때 커밋 메시지에 `[skip ci]` 를 넣는다(옛 앱 빌드 방지).
+
+## 앱 설치 안내 페이지 (/app)
+
+포스터의 QR 이 `https://golfscore.skyjang.com/app` 을 쓴다. 주소를 바꾸거나 지우지 않는다. 웹 켜기/끄기와 상관없이 늘 열린다.
+스토어에서 앱을 실제로 받을 수 있게 되면 `app/index.html` 의 `LIVE` 에서 `ios` 와 `android` 를 하나씩 `true` 로 바꾸고 `[skip ci]` 를 넣어 올린다.

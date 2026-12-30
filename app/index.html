@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tonado_GolfScoreCard</title>
+<meta name="description" content="골프 스코어카드를 사진으로 찍어 기록하는 iPhone·Android 앱">
+<meta property="og:title" content="Tonado_GolfScoreCard">
+<meta property="og:description" content="골프 스코어카드를 사진으로 찍어 기록하는 iPhone·Android 앱">
+<meta property="og:image" content="https://golfscore.skyjang.com/images/app-icon.png">
+<meta property="og:url" content="https://golfscore.skyjang.com/app">
+<link rel="icon" href="/favicon.ico?v=4">
+<link rel="apple-touch-icon" href="/images/app-icon.png?v=3">
+<!-- 앱 설치 안내 (2026-12-30). 포스터의 QR 이 https://golfscore.skyjang.com/app 을 쓰므로 주소를 바꾸거나 지우지 않는다.
+     웹 서비스 켜기/끄기와 상관없이 늘 열린다. 스토어에 공개되면 아래 LIVE 를 하나씩 true 로 바꾼다. -->
+<style>
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:#f4f5fb;color:#232336;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;}
+  main{box-sizing:border-box;width:100%;max-width:440px;padding:32px 24px;text-align:center;}
+  main img{width:96px;height:96px;border-radius:22px;}
+  h1{font-size:21px;line-height:1.45;margin:20px 0 8px;overflow-wrap:anywhere;}
+  p{text-wrap:balance;font-size:15px;line-height:1.7;margin:0;color:#4b4e68;word-break:keep-all;}
+  #stores{display:grid;gap:12px;margin:26px 0 0;}
+  .store{box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;padding:10px 18px;
+    border-radius:14px;font-size:16px;font-weight:600;text-align:left;text-decoration:none;}
+  .store small{font-size:14px;font-weight:500;}
+  a.store{background:#4338ca;color:#fff;}
+  span.store{background:#fff;border:1px solid #d7d8ec;color:#232336;}
+  span.store small{color:#5b5f7a;}
+  .langs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:26px 0 0;}
+  .langs button{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border:1px solid #d7d8ec;border-radius:10px;background:#fff;color:#232336;cursor:pointer;}
+  .langs button[aria-pressed="true"]{background:#4338ca;border-color:#4338ca;color:#fff;}
+  footer{padding:0 24px 32px;text-align:center;font-size:12px;line-height:1.8;color:#6b6f8a;}
+  footer a{color:#4338ca;display:inline-block;padding:6px;}
+</style>
+</head>
+<body>
+<main>
+  <img src="/images/app-icon.png?v=5" alt="">
+  <h1>Tonado_GolfScoreCard</h1>
+  <p id="about">골프 스코어카드를 사진으로 찍어 기록하는 앱이에요.</p>
+  <p id="state">iPhone·Android 앱을 곧 출시할 예정이에요.</p>
+  <div id="stores"></div>
+  <div class="langs">
+    <button type="button" data-lang="ko">한국어</button>
+    <button type="button" data-lang="en">English</button>
+    <button type="button" data-lang="ja">日本語</button>
+    <button type="button" data-lang="zh">中文</button>
+  </div>
+</main>
+<footer>
+  <div><a id="terms" href="/terms.html">이용약관</a><a id="privacy" href="/privacy.html">개인정보처리방침</a></div>
+  <div><span id="contact">문의</span> <a href="mailto:manager@skyjang.com">manager@skyjang.com</a></div>
+</footer>
+<script>
+(function(){
+  // 스토어에서 실제로 받을 수 있게 된 뒤에만 true 로 바꾼다. 하나씩 따로 켤 수 있다.
+  var LIVE = { ios: false, android: false };
+
+  var STORES = {
+    ios: { name: "App Store", device: "iPhone", url: "https://apps.apple.com/app/id6804484884" },
+    android: { name: "Google Play", device: "Android", url: "https://play.google.com/store/apps/details?id=com.skyjang.golfscorecard" }
+  };
+  var TEXT = {
+    ko: { about: "골프 스코어카드를 사진으로 찍어 기록하는 앱이에요.", none: "iPhone·Android 앱을 곧 출시할 예정이에요.",
+          some: "아래에서 앱을 받을 수 있어요.", mine: "이 휴대폰에서 쓸 앱은 곧 출시할 예정이에요.",
+          go: "스토어로 이동하고 있어요. 열리지 않으면 아래 버튼을 눌러 주세요.", soon: "출시 예정", get: "받기",
+          terms: "이용약관", privacy: "개인정보처리방침", contact: "문의" },
+    en: { about: "Record your golf scorecard by taking a photo.", none: "The iPhone and Android apps are coming soon.",
+          some: "Get the app below.", mine: "The app for this phone is coming soon.",
+          go: "Opening the store. If it does not open, tap the button below.", soon: "Coming soon", get: "Get",
+          terms: "Terms", privacy: "Privacy Policy", contact: "Contact" },
+    ja: { about: "ゴルフのスコアカードを写真に撮って記録するアプリです。", none: "iPhone・Android アプリは近日公開予定です。",
+          some: "下のボタンからアプリを入手できます。", mine: "お使いのスマートフォン向けのアプリは近日公開予定です。",
+          go: "ストアを開いています。開かない場合は下のボタンを押してください。", soon: "近日公開", get: "入手",
+          terms: "利用規約", privacy: "プライバシーポリシー", contact: "お問い合わせ" },
+    zh: { about: "拍摄高尔夫记分卡即可记录成绩的应用。", none: "iPhone 和 Android 应用即将上线。",
+          some: "可从下方获取应用。", mine: "适用于此手机的应用即将上线。",
+          go: "正在打开应用商店。如未打开，请点击下方按钮。", soon: "即将上线", get: "获取",
+          terms: "使用条款", privacy: "隐私政策", contact: "咨询" }
+  };
+
+  var ua = navigator.userAgent;
+  // iPad 는 Mac 이라고 알려 주므로 터치가 되는 Mac 은 iPad 로 본다
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var phone = ios ? "ios" : /Android/.test(ua) ? "android" : "";
+  var going = !!phone && LIVE[phone];
+
+  function show(lang){
+    var text = TEXT[lang];
+    document.documentElement.lang = lang;
+    ["about", "terms", "privacy", "contact"].forEach(function(id){ document.getElementById(id).textContent = text[id]; });
+    document.getElementById("state").textContent =
+      going ? text.go : !(LIVE.ios || LIVE.android) ? text.none : phone ? text.mine : text.some;
+    var box = document.getElementById("stores");
+    box.textContent = "";
+    (phone === "android" ? ["android", "ios"] : ["ios", "android"]).forEach(function(key){
+      var store = STORES[key], row = document.createElement(LIVE[key] ? "a" : "span"), note = document.createElement("small");
+      row.className = "store";
+      if(LIVE[key]) row.href = store.url;
+      row.textContent = store.device + " · " + store.name;
+      note.textContent = LIVE[key] ? text.get : text.soon;
+      row.appendChild(note);
+      box.appendChild(row);
+    });
+    document.querySelectorAll("[data-lang]").forEach(function(b){
+      b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+      b.onclick = function(){ show(b.dataset.lang); };
+    });
+  }
+  var lang = (navigator.language || "ko").slice(0, 2);
+  show(TEXT[lang] ? lang : "en");
+  if(going) location.replace(STORES[phone].url);
+})();
+</script>
+</body>
+</html>
