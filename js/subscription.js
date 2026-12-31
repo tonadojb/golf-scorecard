@@ -64,7 +64,7 @@
      표시용입니다). */
   var PLAN_PRICES = {
     basic: { krw: 2100, usd: 2 },
-    pro:   { krw: 3800, usd: 3.5 },
+    pro:   { krw: 3800, usd: 3.99 },
     promax: { krw: 5900, usd: 5.99 }
   };
 
